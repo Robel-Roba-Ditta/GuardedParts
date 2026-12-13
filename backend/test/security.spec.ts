@@ -218,3 +218,77 @@ describe('trusted proxy IP matching', () => {
     expect(isIpInCidrs('198.51.100.22', cidrs)).toBe(false);
   });
 });
+
+describe('reCAPTCHA v3 & PoW hardening', () => {
+  it('enforces action/score/HTTP-fail-closed on reCAPTCHA v3 and rejects honeypot and fast PoW submits', async () => {
+    process.env.HMAC_KEY ??= Buffer.alloc(32, 9).toString('base64');
+    process.env.PII_KEY = Buffer.alloc(32, 7).toString('base64');
+    const prevSecret = process.env.RECAPTCHA_SECRET;
+    const prevScore = process.env.RECAPTCHA_MIN_SCORE;
+    const prevMin = process.env.CAPTCHA_MIN_MS;
+    const { Logger } = require('@nestjs/common');
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const fetchMock = jest.spyOn(global, 'fetch');
+    const { AuthController, assertHuman } = require('../src/auth');
+    const { hmac } = require('../src/crypto');
+    const policy = require('../src/policy');
+    const limiter = { hit: jest.fn().mockResolvedValue(undefined) };
+    try {
+      process.env.RECAPTCHA_SECRET = 'unit-secret';
+      process.env.RECAPTCHA_MIN_SCORE = '0.5';
+
+      fetchMock.mockResolvedValueOnce({ ok: false, status: 500 } as Response);
+      await expect(assertHuman('tok', 'register', '1.2.3.4', limiter)).rejects.toMatchObject({ status: 400 });
+
+      fetchMock.mockRejectedValueOnce(new Error('network timeout'));
+      await expect(assertHuman('tok', 'register', '1.2.3.4', limiter)).rejects.toMatchObject({ status: 400 });
+
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: false, action: 'register', score: 0.9 }) } as Response);
+      await expect(assertHuman('tok', 'register', '1.2.3.4', limiter)).rejects.toMatchObject({ status: 400 });
+
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, action: 'other', score: 0.9 }) } as Response);
+      await expect(assertHuman('tok', 'register', '1.2.3.4', limiter)).rejects.toMatchObject({ status: 400 });
+
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, action: 'register', score: 0.3 }) } as Response);
+      await expect(assertHuman('tok', 'register', '1.2.3.4', limiter)).rejects.toMatchObject({ status: 400 });
+
+      process.env.RECAPTCHA_MIN_SCORE = '0.8';
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, action: 'register', score: 0.7 }) } as Response);
+      await expect(assertHuman('tok', 'register', '1.2.3.4', limiter)).rejects.toMatchObject({ status: 400 });
+
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ success: true, action: 'register', score: 0.85 }) } as Response);
+      await expect(assertHuman('tok', 'register', '1.2.3.4', limiter)).resolves.toBeUndefined();
+
+      // Honeypot check in register()
+      delete process.env.RECAPTCHA_SECRET;
+      const audit = { record: jest.fn().mockResolvedValue(undefined) };
+      const ctrl = new AuthController({ user: {}, retiredName: {} } as never, audit as never, {} as never, limiter as never, {} as never);
+      await expect(ctrl.register({
+        username: 'hp.user', email: 'hp@example.com', fullName: 'Test Person',
+        password: 'Tr7!vexed-Otter-lamp', website: 'http://spam.example', captcha: 'x',
+      }, { ip: '127.0.0.1' } as never)).rejects.toMatchObject({ status: 400 });
+      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'register.honeypot', result: 'denied' }));
+
+      // Minimum time-to-submit check on fallback challenge
+      process.env.CAPTCHA_MIN_MS = '2000';
+      const solveSpy = jest.spyOn(policy, 'solves').mockReturnValue(true);
+      try {
+        const fastExpires = Date.now() + (10 * 60_000) - 200; // only 200ms since issued
+        const fastTok = `s1.${fastExpires}.${hmac(`captcha:s1:${fastExpires}`)}.0`;
+        await expect(assertHuman(fastTok, 'register', '127.0.0.1', limiter)).rejects.toMatchObject({ status: 400 });
+
+        const okExpires = Date.now() + (10 * 60_000) - 2500; // 2500ms >= 2000ms
+        const okTok = `s2.${okExpires}.${hmac(`captcha:s2:${okExpires}`)}.0`;
+        await expect(assertHuman(okTok, 'register', '127.0.0.1', limiter)).resolves.toBeUndefined();
+      } finally {
+        solveSpy.mockRestore();
+      }
+    } finally {
+      fetchMock.mockRestore();
+      warnSpy.mockRestore();
+      if (prevSecret === undefined) delete process.env.RECAPTCHA_SECRET; else process.env.RECAPTCHA_SECRET = prevSecret;
+      if (prevScore === undefined) delete process.env.RECAPTCHA_MIN_SCORE; else process.env.RECAPTCHA_MIN_SCORE = prevScore;
+      if (prevMin === undefined) delete process.env.CAPTCHA_MIN_MS; else process.env.CAPTCHA_MIN_MS = prevMin;
+    }
+  });
+});

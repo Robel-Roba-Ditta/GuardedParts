@@ -28,7 +28,18 @@ if [ -f "$ENV_FILE" ]; then
   grep -q '^PII_KEY=' "$ENV_FILE" || { echo "PII_KEY=$(b64)" >> "$ENV_FILE"; echo "Added PII_KEY to $ENV_FILE."; }
   grep -q '^SEED_AUDITOR2_PASSWORD=' "$ENV_FILE" || { echo "SEED_AUDITOR2_PASSWORD=Gp!$(openssl rand -hex 8)-Ar8" >> "$ENV_FILE"; echo "Added SEED_AUDITOR2_PASSWORD to $ENV_FILE."; }
   grep -q '^HIBP_FAIL_MODE=' "$ENV_FILE" || { echo "HIBP_FAIL_MODE=fallback" >> "$ENV_FILE"; echo "Added HIBP_FAIL_MODE to $ENV_FILE."; }
+  grep -q '^RECAPTCHA_MIN_SCORE=' "$ENV_FILE" || { echo "RECAPTCHA_MIN_SCORE=0.5" >> "$ENV_FILE"; echo "Added RECAPTCHA_MIN_SCORE to $ENV_FILE."; }
   echo "$ENV_FILE exists; keeping it."; exit 0
+fi
+# Optional reCAPTCHA v3 keys (recommended for production: fallback PoW does not prove human presence).
+# Create free v3 keys at https://www.google.com/recaptcha/admin (domain: localhost), then rebuild web and api.
+SITE_KEY=""; SECRET_KEY=""
+if [ -t 0 ] && [ "$ENV_FILE" = ".env" ]; then
+  read -r -p "Optional Google reCAPTCHA v3 site key (press Enter to skip fallback-only): " SITE_KEY || true
+  if [ -n "$SITE_KEY" ]; then
+    read -r -s -p "Google reCAPTCHA v3 secret key: " SECRET_KEY || true
+    echo
+  fi
 fi
 cat > "$ENV_FILE" <<ENV
 HTTPS_PORT=$HTTPS
@@ -48,11 +59,12 @@ OFFSITE_KEY=gp-backup
 OFFSITE_SECRET=$(pw)
 SEED_PASSWORD=Gp!$(openssl rand -hex 8)-Zq7
 SEED_AUDITOR2_PASSWORD=Gp!$(openssl rand -hex 8)-Ar8
-# Optional. Registration is protected by a built-in check; add free v3 keys from
-# https://www.google.com/recaptcha/admin to use reCAPTCHA instead.
-RECAPTCHA_SITE_KEY=
-RECAPTCHA_SECRET=
+# Optional reCAPTCHA v3 keys from https://www.google.com/recaptcha/admin (domain: localhost).
+# Without them, registration uses a hardened PoW + honeypot fallback that does NOT prove human presence.
+RECAPTCHA_SITE_KEY=$SITE_KEY
+RECAPTCHA_SECRET=$SECRET_KEY
+RECAPTCHA_MIN_SCORE=0.5
 HIBP=on
 HIBP_FAIL_MODE=fallback
 ENV
-echo "Wrote $ENV_FILE and certs/. Demo password is SEED_PASSWORD in $ENV_FILE."
+echo "Wrote $ENV_FILE and certs/. Demo passwords are SEED_PASSWORD and SEED_AUDITOR2_PASSWORD in $ENV_FILE."

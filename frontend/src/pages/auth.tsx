@@ -9,9 +9,15 @@ import { Form, Input, PasswordField, Status, useAction } from '../ui';
 
 const SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
 
-/** The built-in check: find a number whose hash with the server's salt starts with enough zero bits. About a second. */
-async function solveChallenge() {
-  const c = await api.get<{ salt: string; expires: number; bits: number; signature: string }>('auth/challenge');
+type Challenge = { salt: string; expires: number; bits: number; signature: string; minSubmitMs?: number };
+const CAPTCHA_TTL_MS = 10 * 60_000;
+
+/** The built-in check: find a number whose hash with the server's salt starts with enough zero bits, respecting minSubmitMs. */
+async function solveChallenge(pending?: Promise<Challenge> | null) {
+  const c = pending ? await pending : await api.get<Challenge>('auth/challenge');
+  const issuedAt = c.expires - CAPTCHA_TTL_MS;
+  const remain = (c.minSubmitMs ?? 2000) - (Date.now() - issuedAt);
+  if (remain > 0) await new Promise((r) => setTimeout(r, remain));
   const text = new TextEncoder();
   for (let start = 0; ; start += 256) {
     const hashes = await Promise.all(Array.from({ length: 256 }, (_, i) => crypto.subtle.digest('SHA-256', text.encode(`${c.salt}:${start + i}`))));
@@ -20,8 +26,8 @@ async function solveChallenge() {
   }
 }
 
-async function captcha(action: string): Promise<string> {
-  if (!SITE_KEY) return solveChallenge();
+async function captcha(action: string, pending?: Promise<Challenge> | null): Promise<string> {
+  if (!SITE_KEY) return solveChallenge(pending);
   const w = window as any;
   if (!w.grecaptcha) {
     await new Promise((resolve, reject) => {
@@ -197,17 +203,35 @@ function Message({ title, intro, fields, path, submit, extra, children, body }: 
   );
 }
 
-export const Register = () => (
-  <Message title="Create an account" intro="New accounts start with the Technician role." path="auth/register" submit="Create account"
-    fields={[
-      { name: 'fullName', label: 'Full name', autoComplete: 'name', ...rules.fullName },
-      { name: 'username', label: 'Username', autoComplete: 'username', hint: 'Lower case letters, digits, dots or dashes.', ...rules.username },
-      { name: 'email', label: 'Email', type: 'email', autoComplete: 'email', ...rules.email },
-    ]}
-    extra={async () => ({ captcha: await captcha('register') })}>
-    <PasswordField label="Password" name="password" meter autoComplete="new-password" />
-  </Message>
-);
+export function Register() {
+  const preChallenge = useRef<Promise<Challenge> | null>(null);
+  useEffect(() => {
+    if (!SITE_KEY) preChallenge.current = api.get<Challenge>('auth/challenge');
+  }, []);
+  return (
+    <Message title="Create an account" intro="New accounts start with the Technician role." path="auth/register" submit="Create account"
+      fields={[
+        { name: 'fullName', label: 'Full name', autoComplete: 'name', ...rules.fullName },
+        { name: 'username', label: 'Username', autoComplete: 'username', hint: 'Lower case letters, digits, dots or dashes.', ...rules.username },
+        { name: 'email', label: 'Email', type: 'email', autoComplete: 'email', ...rules.email },
+      ]}
+      extra={async () => {
+        const pending = preChallenge.current;
+        preChallenge.current = null;
+        return { captcha: await captcha('register', pending) };
+      }}>
+      <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+        <label>Website<input type="text" name="website" tabIndex={-1} autoComplete="off" defaultValue="" /></label>
+      </div>
+      <PasswordField label="Password" name="password" meter autoComplete="new-password" />
+      {!SITE_KEY && (
+        <p className="mt-2 text-xs text-mute">
+          Anti-bot fallback active (proof-of-work + honeypot + rate limits). This raises automated cost but does not prove human presence; set RECAPTCHA_SITE_KEY and RECAPTCHA_SECRET for production.
+        </p>
+      )}
+    </Message>
+  );
+}
 
 export const Forgot = () => (
   <Message title="Reset your password" intro="We send a one-time link to your confirmed email." path="auth/password/forgot" submit="Send link"

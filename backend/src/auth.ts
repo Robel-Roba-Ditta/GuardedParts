@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Logger, Param, Post, Put, Req as Request, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpException, Logger, Param, Post, Put, Req as Request, Res } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import {
   type AuthenticationResponseJSON, type RegistrationResponseJSON,
@@ -120,24 +120,46 @@ export async function assertGoodPassword(pw: string, context: string[]) {
 }
 
 const CAPTCHA_MS = 10 * 60_000;
+const captchaMinMs = () => Math.max(0, Number(process.env.CAPTCHA_MIN_MS ?? 2000) || 2000);
+const recaptchaMinScore = () => {
+  const n = Number(process.env.RECAPTCHA_MIN_SCORE ?? 0.5);
+  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.5;
+};
 const notHuman = () => fail(400, 'The automated-use check failed. Try again.');
 
-/** reCAPTCHA v3 when its keys are configured, otherwise the built-in proof-of-work challenge. Never skipped. */
-async function assertHuman(token: string | undefined, action: string, ip: string, limiter: RateLimiter) {
+/** reCAPTCHA v3 when its keys are configured (fail-closed), otherwise hardened proof-of-work fallback. Never skipped. */
+export async function assertHuman(token: string | undefined, action: string, ip: string, limiter: RateLimiter) {
   const secret = process.env.RECAPTCHA_SECRET;
   if (!secret) {
     const [salt, expires, signature, nonce] = (token ?? '').split('.');
-    if (!nonce || signature !== hmac(`captcha:${salt}:${expires}`) || Number(expires) < Date.now() || !solves(salt, nonce)) throw notHuman();
+    const exp = Number(expires);
+    const issuedAt = exp - CAPTCHA_MS;
+    if (!nonce || !Number.isFinite(exp) || signature !== hmac(`captcha:${salt}:${expires}`) || exp < Date.now()) {
+      throw notHuman();
+    }
+    if (Date.now() - issuedAt < captchaMinMs() || !solves(salt, nonce)) throw notHuman();
     await limiter.hit(`captcha:${salt}`, 1, CAPTCHA_MS).catch(() => { throw notHuman(); }); // each challenge works once
     return;
   }
-  const r = await fetch('https://www.google.com/recaptcha/api/siteverify', {
-    method: 'POST',
-    body: new URLSearchParams({ secret, response: token ?? '', remoteip: ip }),
-    signal: AbortSignal.timeout(5000),
-  });
-  const v = (await r.json()) as { success: boolean; score: number; action: string };
-  if (!v.success || v.score < 0.5 || v.action !== action) throw notHuman();
+  try {
+    const r = await fetch('https://www.google.com/recaptcha/api/siteverify', {
+      method: 'POST',
+      body: new URLSearchParams({ secret, response: token ?? '', remoteip: ip }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) {
+      new Logger('Captcha').warn(`reCAPTCHA siteverify failed closed with HTTP ${r.status}`);
+      throw notHuman();
+    }
+    const v = (await r.json()) as { success?: boolean; score?: number; action?: string };
+    if (v?.success !== true || v?.action !== action || typeof v?.score !== 'number' || v.score < recaptchaMinScore()) {
+      throw notHuman();
+    }
+  } catch (e) {
+    if (e instanceof HttpException) throw e;
+    new Logger('Captcha').warn(`reCAPTCHA siteverify unreachable (${(e as Error).message}); failing closed.`);
+    throw notHuman();
+  }
 }
 
 const origin = () => process.env.APP_ORIGIN!;
@@ -214,15 +236,24 @@ export class AuthController {
   challenge() {
     const salt = randomToken(16);
     const expires = Date.now() + CAPTCHA_MS;
-    return { salt, expires, bits: CAPTCHA_BITS, signature: hmac(`captcha:${salt}:${expires}`) };
+    return { salt, expires, bits: CAPTCHA_BITS, signature: hmac(`captcha:${salt}:${expires}`), minSubmitMs: captchaMinMs() };
   }
 
   @Public() @Post('register')
   async register(@Body() body: unknown, @Request() req: Req) {
-    const d = parse(z.object({ username, email, fullName, password, captcha: z.string().max(4000).optional() }).strict(), body);
+    const d = parse(z.object({
+      username, email, fullName, password,
+      captcha: z.string().max(4000).optional(),
+      website: z.string().max(200).optional(),
+    }).strict(), body);
     // Tries are limited generously; only requests that would create an account use the strict allowance,
     // so someone still looking for an acceptable password is not locked out.
     await this.limiter.hit(`register-try:${clientIp(req)}`, 30, 15 * 60_000);
+    await this.limiter.hit(`register-try-email:${hmac(d.email)}`, 10, 15 * 60_000);
+    if (d.website && d.website.trim().length > 0) {
+      await this.audit.record({ category: 'auth', action: 'register.honeypot', result: 'denied', username: d.username, ip: clientIp(req) });
+      throw notHuman();
+    }
     await assertHuman(d.captcha, 'register', clientIp(req), this.limiter);
     await assertGoodPassword(d.password, [d.username, d.email.split('@')[0], ...d.fullName.split(' ')]);
     await this.limiter.hit(`register-user:${hmac(d.email)}`, 3, 3_600_000);

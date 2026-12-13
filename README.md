@@ -49,7 +49,7 @@ design/     early clickable mockup
 
 | Variable in `.env` | Purpose |
 |---|---|
-| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET` | Optional reCAPTCHA v3 keys. Without them registration uses the built-in check. Add them and rebuild |
+| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET`, `RECAPTCHA_MIN_SCORE` | Optional Google reCAPTCHA v3 keys (`google.com/recaptcha/admin`, domain `localhost`, default min score `0.5`). Without them registration uses a PoW + honeypot + rate-limit fallback that raises bot cost **without proving human presence**; real keys are required for production (`docker compose up -d --build web api` after editing `.env`) |
 | `PII_KEY` | Encrypts names and email addresses. `scripts/setup.sh` adds it to an older `.env` |
 | `HIBP`, `HIBP_FAIL_MODE` | `HIBP=off` skips online HIBP lookup; `HIBP_FAIL_MODE=fallback` (default) enforces the bundled top-100k breached list + warns when HIBP is unreachable, or `closed` rejects during HIBP outages |
 | `TRUSTED_PROXY_CIDR`, `TRUSTED_API_PROXIES` | Trusted upstream reverse-proxy CIDRs for `X-Forwarded-For` (`127.0.0.1` in Nginx and internal Docker subnets in API by default); Docker Desktop NAT on Windows still translates host traffic to `172.20.0.1`, compensated by per-account throttling |

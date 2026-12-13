@@ -426,6 +426,7 @@ const meron = { name: 'meron.alemu', email: 'meron.alemu@example.com', password:
 /** Solves the built-in CAPTCHA the way the registration page does. */
 async function captcha() {
   const c = (await new Client().req('GET', 'auth/challenge')).body;
+  if (c.minSubmitMs) await new Promise((r) => setTimeout(r, c.minSubmitMs + 100));
   for (let n = 0; ; n++)
     if (crypto.createHash('sha256').update(`${c.salt}:${n}`).digest().readUInt32BE(0) >>> (32 - c.bits) === 0) return `${c.salt}.${c.expires}.${c.signature}.${n}`;
 }
