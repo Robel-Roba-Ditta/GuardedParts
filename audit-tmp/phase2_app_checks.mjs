@@ -216,7 +216,6 @@ await runCheck('Profile update, Password policy (incl. HIBP), Password change & 
   assert.equal(breachedRes.status, 400);
   assert.match(breachedRes.body.message, /breach/i);
 
-  clearLimits();
   const other = (await signIn('samuel.tech')).client;
   const newPw = `Tmp-${crypto.randomBytes(8).toString('base64url')}-9!`;
   const chg = await stepUpAndDo(c, 'samuel.tech', 'PUT', 'account/password', { current: SEED, next: newPw });

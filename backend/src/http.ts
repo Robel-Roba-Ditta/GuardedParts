@@ -47,7 +47,7 @@ export class RateLimiter {
    * counted and recorded under a lock, so parallel requests cannot all slip under the limit. The
    * broad per-address bucket is deliberately approximate: it is on every request.
    */
-  async hit(bucket: string, max: number, windowMs: number) {
+  async hit(bucket: string, max: number, windowMs: number, record = true) {
     const count = async (db: Pick<Db, 'rateHit'>) => {
       const since = new Date(Date.now() - windowMs);
       const where = { key: bucket, at: { gt: since } };
@@ -56,9 +56,9 @@ export class RateLimiter {
         const minutes = Math.max(1, Math.ceil(((oldest?.at.getTime() ?? Date.now()) + windowMs - Date.now()) / 60_000));
         throw fail(429, `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`);
       }
-      await db.rateHit.create({ data: { key: bucket } });
+      if (record) await db.rateHit.create({ data: { key: bucket } });
     };
-    if (bucket.startsWith('api:')) return count(this.db);
+    if (bucket.startsWith('api:') || !record) return count(this.db);
     await this.db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(1003, hashtext(${bucket}))`;
       await count(tx);

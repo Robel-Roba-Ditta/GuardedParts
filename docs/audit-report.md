@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 60 | 70.6% |
-| **Partial** | 23 | 27.1% |
+| **Implemented** | 61 | 71.8% |
+| **Partial** | 22 | 25.9% |
 | **Not verifiable** | 2 | 2.4% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -223,7 +223,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 | 1.3-2 | Password hashing: Modern salted hashing (Argon2id/bcrypt/scrypt), no plaintext. | Implemented | `backend/src/auth.ts:22-25`, Phase 2 DB query verified 5 unique `$argon2id$` hashes | None | — |
 | 1.3-3 | Account lockout policy: Lock accounts after failed attempts (5), duration, unlock procedure. | Implemented | `backend/src/auth.ts:20-21,127-153`, `backend/src/admin.ts:35-40`, Phase 2 live 5-failure lock (15m) + unlock | `auth.ts:224` returns `403` vs `401` on disabled/unverified password match | Check `active && emailVerified` or return generic 401 (`S`) |
 | 1.3-4 | Secure password transmission: Enforce HTTPS/TLS, no passwords in URLs/logs. | Implemented | `deploy/nginx.conf:21-33`, `backend/src/auth.ts:111`, Phase 2 HTTP->HTTPS 301, TLS 1.3/1.2, TLS 1.1 refused | Uses local CA (`certs/ca.crt`) | Use CA-signed cert in real deployment (`S`) |
-| 1.3-5 | Password change: Secure change and reset flow with identity verification. | Partial | `backend/src/auth.ts:335-371,486-498`, Phase 2 live change + reset + session revocation | `PUT /api/account/password` counts invalid new passwords against `5/15m` limit before validation (`auth.ts:489`) | Validate password before `password` rate limit or add `password-try` bucket (`S`) |
+| 1.3-5 | Password change: Secure change and reset flow with identity verification. | Implemented | `backend/src/auth.ts:335-371,486-502`, `audit-tmp/test_stage1_2_password_limit.mjs`, Phase 2 change + reset + session revocation | None (Stage 1.2 fixed `PUT /api/account/password` to check credential failures separately from policy rejections) | — |
 | 1.3-6 | Rate limiting: Apply rate limiting on login and password-reset endpoints. | Partial | `backend/src/http.ts:42-67`, `backend/src/auth.ts:214,338,348`, `deploy/nginx.conf:2-3,50-53`, Phase 2 live `429` & XFF spoof resistance | Docker Desktop NAT collapses all host IPs to `172.20.0.1`, sharing IP buckets across all users | Add per-username rate-limit key or run behind real L7 proxy (`S`) |
 | 1.4-1 | Implement token-based authentication (JWT or opaque tokens). | Implemented | `backend/src/http.ts:89-106`, Phase 2 DB check verified 64-char SHA-256 `Session` token hashes | None | — |
 | 1.4-2 | Store tokens securely (HttpOnly, Secure cookies; avoid localStorage). | Implemented | `backend/src/http.ts:69-76`, Phase 2 `Set-Cookie` check & empty Chrome `localStorage`/`sessionStorage` | None | — |

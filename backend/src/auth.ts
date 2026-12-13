@@ -486,9 +486,13 @@ export class AccountController {
   @StepUp() @Put('password')
   async changePassword(@Body() body: unknown, @Request() req: Req) {
     const d = parse(z.object({ current: password, next: password }).strict(), body);
-    await this.limiter.hit(`password:${req.user.id}`, 5, 15 * 60_000);
-    if (!(await verifyPassword(req.user.passwordHash, d.current))) throw fail(400, 'Current password is wrong.');
     const u = req.user;
+    await this.limiter.hit(`password:${u.id}`, 5, 15 * 60_000, false);
+    await this.limiter.hit(`password-try:${u.id}`, 30, 15 * 60_000);
+    if (!(await verifyPassword(u.passwordHash, d.current))) {
+      await this.limiter.hit(`password:${u.id}`, 5, 15 * 60_000);
+      throw fail(400, 'Current password is wrong.');
+    }
     await assertGoodPassword(d.next, [u.username, reveal(u.email).split('@')[0], ...reveal(u.fullName).split(' ')]);
     await this.db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(d.next) } });
     await this.sessions.revokeAll(u.id, req.session.id);
