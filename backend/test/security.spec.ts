@@ -110,3 +110,55 @@ describe('personal data at rest', () => {
     expect(reveal('Erased user')).toBe('Erased user');
   });
 });
+
+describe('registration enumeration prevention', () => {
+  it('returns identical response for email and username collisions without mailing attacker on username collision', async () => {
+    process.env.PII_KEY = Buffer.alloc(32, 7).toString('base64');
+    process.env.RECAPTCHA_SECRET = 'unit-test-mock';
+    process.env.HIBP = 'off';
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, score: 0.9, action: 'register' }),
+    } as Response);
+    try {
+      const { AuthController } = require('../src/auth');
+      const { sealEmail } = require('../src/crypto');
+      const mail = { send: jest.fn().mockResolvedValue(undefined) };
+      const audit = { record: jest.fn().mockResolvedValue(undefined) };
+      const limiter = { hit: jest.fn().mockResolvedValue(undefined) };
+      const sessions = {};
+      const db = {
+        user: {
+          findUnique: jest.fn(async ({ where }: { where: { email?: string; username?: string } }) => {
+            if (where.email === sealEmail('real@guardedparts.local')) return { id: 1, username: 'real.user' };
+            if (where.username === 'real.user') return { id: 1, username: 'real.user' };
+            return null;
+          }),
+        },
+        retiredName: { findUnique: jest.fn().mockResolvedValue(null) },
+      };
+      const ctrl = new AuthController(db as never, audit as never, mail as never, limiter as never, sessions as never);
+      const req = { ip: '127.0.0.1' } as never;
+
+      const emailHit = await ctrl.register({
+        username: 'fresh.name', email: 'real@guardedparts.local', fullName: 'Test Person',
+        password: 'Tr7!vexed-Otter-lamp', captcha: 'mock-token',
+      }, req);
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      expect(mail.send).toHaveBeenCalledWith('real@guardedparts.local', expect.any(String), expect.stringContaining('email address'));
+
+      mail.send.mockClear();
+      const userHit = await ctrl.register({
+        username: 'real.user', email: 'attacker@evil.example', fullName: 'Test Person',
+        password: 'Tr7!vexed-Otter-lamp', captcha: 'mock-token',
+      }, req);
+      expect(mail.send).not.toHaveBeenCalled();
+      expect(userHit).toEqual(emailHit);
+      expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'register.collision', result: 'denied' }));
+    } finally {
+      fetchMock.mockRestore();
+      delete process.env.RECAPTCHA_SECRET;
+      delete process.env.HIBP;
+    }
+  });
+});

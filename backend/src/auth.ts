@@ -174,11 +174,14 @@ export class AuthController {
     await assertGoodPassword(d.password, [d.username, d.email.split('@')[0], ...d.fullName.split(' ')]);
     await this.limiter.hit(`register:${clientIp(req)}`, 5, 3_600_000);
     const passwordHash = await hashPassword(d.password);
-    const taken = (await this.db.user.findFirst({ where: { OR: [{ username: d.username }, { email: sealEmail(d.email) }] } }))
+    const byEmail = await this.db.user.findUnique({ where: { email: sealEmail(d.email) } });
+    const byName = (await this.db.user.findUnique({ where: { username: d.username } }))
       ?? (await this.db.retiredName.findUnique({ where: { hash: hmac(d.username) } }));
-    if (taken) {
-      // Same answer either way so accounts cannot be enumerated.
-      await this.mail.send(d.email, 'GuardedParts registration', 'Someone tried to register with this email or username. If it was you, sign in or reset your password.');
+    if (byEmail) {
+      // Only notify when the email itself matches; never email an attacker-chosen address on username-only collisions.
+      await this.mail.send(d.email, 'GuardedParts registration', 'Someone tried to register with this email address. If it was you, sign in or reset your password.');
+    } else if (byName) {
+      await this.audit.record({ category: 'auth', action: 'register.collision', result: 'denied', username: d.username, ip: clientIp(req) });
     } else {
       const user = await this.db.user.create({
         data: { username: d.username, email: sealEmail(d.email), fullName: sealName(d.fullName), passwordHash },
