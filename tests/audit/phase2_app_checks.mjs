@@ -412,5 +412,7 @@ await runCheck('Admin-only backup queue (full & restore-test) succeeds and logs'
 
 const failed = report.filter((r) => !r.ok).length;
 console.log(`\nSUMMARY: ${report.length - failed}/${report.length} passed, ${failed} failed`);
-fs.writeFileSync(path.join(ROOT, 'audit-tmp', 'phase2-app-results.json'), JSON.stringify(report, null, 2));
+const outDir = path.join(ROOT, 'tests', 'audit', 'results');
+fs.mkdirSync(outDir, { recursive: true });
+fs.writeFileSync(path.join(outDir, 'phase2-app-results.json'), JSON.stringify(report, null, 2));
 if (failed) process.exit(1);

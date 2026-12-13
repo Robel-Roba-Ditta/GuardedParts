@@ -7,8 +7,8 @@ import path from 'node:path';
 import { BASE, ROOT, SEED, clearLimits, nextCode, sql } from './lib.mjs';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('../tests/node_modules/playwright-core');
-const { decryptText, key } = require('../backend/dist/crypto');
+const { chromium } = require('../node_modules/playwright-core');
+const { decryptText, key } = require('../../backend/dist/crypto');
 
 clearLimits();
 

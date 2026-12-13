@@ -5,9 +5,9 @@ import path from 'node:path';
 import { BASE, ROOT, clearLimits, dc, env, nextCode, signIn, sleep, sql } from './lib.mjs';
 
 const require = createRequire(import.meta.url);
-const { firstBroken } = require('../backend/dist/crypto');
-const { auditFields } = require('../backend/dist/core');
-const { entryFields } = require('../backend/dist/stock');
+const { firstBroken } = require('../../backend/dist/crypto');
+const { auditFields } = require('../../backend/dist/core');
+const { entryFields } = require('../../backend/dist/stock');
 
 const results = [];
 async function check(name, fn) {
@@ -226,5 +226,7 @@ await check('App rate limits (login 20/15m, password/forgot 5/1h) & X-Forwarded-
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\nSUMMARY: ${results.length - failed}/${results.length} passed, ${failed} failed`);
-fs.writeFileSync(path.join(ROOT, 'audit-tmp', 'phase2-infra-results.json'), JSON.stringify(results, null, 2));
+const outDir = path.join(ROOT, 'tests', 'audit', 'results');
+fs.mkdirSync(outDir, { recursive: true });
+fs.writeFileSync(path.join(outDir, 'phase2-infra-results.json'), JSON.stringify(results, null, 2));
 if (failed) process.exit(1);

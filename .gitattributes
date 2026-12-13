@@ -1,3 +1,7 @@
 * text=auto eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
 *.docx binary
 *.png binary
+*.pdf binary

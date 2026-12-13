@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from './lib.mjs';
+import { ROOT, findBash } from './lib.mjs';
 
-const bash = process.platform === 'win32' ? 'C:\\Program Files\\Git\\bin\\bash.exe' : 'bash';
-const out = execFileSync(bash, ['tests/ops.sh', '--scans'], { cwd: ROOT, encoding: 'utf8' });
+const out = execFileSync(findBash(), ['tests/ops.sh', '--scans'], { cwd: ROOT, encoding: 'utf8' });
 
 const tsv = fs.readFileSync(path.join(ROOT, 'docs', 'test-results', 'ops.tsv'), 'utf8');
 assert.match(tsv, /^5\.1-1\tPASS\t/m, `5.1-1 failed in ops.tsv:\n${tsv}`);

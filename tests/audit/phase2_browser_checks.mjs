@@ -7,7 +7,7 @@ import path from 'node:path';
 import { BASE, MAIL, ROOT, SEED, clearLimits, nextCode } from './lib.mjs';
 
 const require = createRequire(import.meta.url);
-const { chromium } = require('../tests/node_modules/playwright-core');
+const { chromium } = require('../node_modules/playwright-core');
 
 clearLimits();
 

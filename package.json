@@ -1,0 +1,21 @@
+{
+  "name": "guarded-parts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GuardedParts: multi-factor-protected spare parts and stock tracking system",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "setup": "node scripts/run-sh.mjs scripts/setup.sh",
+    "up": "docker compose up -d --build",
+    "down": "docker compose down",
+    "test": "npm --prefix backend test",
+    "test:ops": "node scripts/run-sh.mjs tests/ops.sh --scans",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "format": "npm --prefix backend run format && npm --prefix frontend run format",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "audit:sec": "npm --prefix backend audit --omit=dev && npm --prefix frontend audit --omit=dev"
+  }
+}

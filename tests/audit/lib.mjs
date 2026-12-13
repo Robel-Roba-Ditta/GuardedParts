@@ -6,7 +6,17 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 const require = createRequire(import.meta.url);
-const { decryptText, key } = require('../backend/dist/crypto');
+const { decryptText, key } = require('../../backend/dist/crypto');
+
+export function findBash() {
+  if (process.env.GIT_BASH_BIN) return process.env.GIT_BASH_BIN;
+  if (process.platform !== 'win32') return 'bash';
+  const candidates = [
+    path.join(process.env.ProgramFiles || '', 'Git', 'bin', 'bash.exe'),
+    path.join(process.env['ProgramFiles(x86)'] || '', 'Git', 'bin', 'bash.exe'),
+  ].filter(Boolean);
+  return candidates.find((p) => fs.existsSync(p)) ?? 'bash';
+}
 
 export const ROOT = process.cwd();
 export const env = Object.fromEntries(

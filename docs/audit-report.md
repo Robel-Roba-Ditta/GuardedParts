@@ -1,7 +1,7 @@
 # GuardedParts Security Audit & Hardening Report
 
 **Report date:** 13 December 2026  
-**Repository & Branch:** `c:\Users\robel\Visual Studio Code\guarded-parts` (`hardening` branch, local baseline snapshot at commit `cd95144`)  
+**Repository & Branch:** Local checkout (`hardening` -> `release-prep`, baseline snapshot at commit `cd95144`)  
 **Live Endpoints:** Application `https://localhost:8443` | Grafana `http://localhost:3000` | Mailpit `http://localhost:8025`  
 **Specification:** AASTU Computer System Security, Project One — Security Features Specification (85 requirements across Sections 1–6 and 8; the assignment specification skips Section 7).
 
@@ -62,8 +62,8 @@
 - **Dynamic Security Scans (OWASP ZAP against isolated staging stack on `9443`):**
   - Baseline scan (`docs/test-results/zap-report.html`): **60 PASS**, **0 High**, **0 Medium**, **0 Low**, 4 Info (`COEP` accepted for reCAPTCHA compatibility).
   - Ajax Spider Active Scan (`docs/test-results/zap-active-report.html` / `.json`): **114 PASS** across 20 URLs, **0 High**, **0 Medium**, **0 Low**, 3 Info.
-- **Live Running Stack (12 active services + `migrate`):** `lb`, `web-1`, `web-2`, `api-1`, `api-2`, `db`, `worker`, `offsite` (HTTPS TLSv1.3), `mail` (Mailpit), `loki`, `alloy`, `grafana` — verified healthy, non-root hardened (`read_only`, `cap_drop: [ALL]`, `no-new-privileges`, verified in `audit-tmp/test_stage2_1_containers.mjs`).
-- **Live Regression & Stage Suites (`audit-tmp/`):**
+- **Live Running Stack (12 active services + `migrate`):** `lb`, `web-1`, `web-2`, `api-1`, `api-2`, `db`, `worker`, `offsite` (HTTPS TLSv1.3), `mail` (Mailpit), `loki`, `alloy`, `grafana` — verified healthy, non-root hardened (`read_only`, `cap_drop: [ALL]`, `no-new-privileges`, verified in `tests/audit/test_stage2_1_containers.mjs`).
+- **Live Regression & Stage Suites (`tests/audit/`):**
   - `phase2_app_checks.mjs` (13/13: anonymous `401`, CAPTCHA negative checks, MFA lifecycle, cookie flags, CSRF/Origin, token reuse revocation, profile/password policy, lockout/unlock, RBAC `403`s across all roles + SoD + access review, SQLi/XSS/CSV/upload limits, audit verification, backup & `restore-test`).
   - `phase2_infra_checks.mjs` (9/9: DB ciphertext & Argon2id verification, `gp_app` & trigger enforcement, tamper detection on DB copy, `deploy/mask.sql` test copy, encrypted backups & `COMPLIANCE` Object Lock refusal, mTLS `web->api` & `worker->db`, published ports, generic `500` error + idle/absolute timeout, rate limits).
   - `phase2_browser_checks.mjs` (3/3: Chrome renders app with empty `localStorage`/`sessionStorage`, zero CSP/JS errors, zero XSS execution).
