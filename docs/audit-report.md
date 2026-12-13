@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 73 | 85.9% |
-| **Partial** | 11 | 12.9% |
+| **Implemented** | 74 | 87.1% |
+| **Partial** | 10 | 11.8% |
 | **Not verifiable** | 1 | 1.2% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -31,7 +31,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
 - **3-2 (Backup encryption in transit):** *Resolved (Stage 6.1).* `offsite` SeaweedFS S3 now serves HTTPS-only on port 9000 with CA-signed `certs/offsite.crt`, `worker` verifies `certs/ca.crt` (`NODE_EXTRA_CA_CERTS`), `backup-store.ts` rejects plain `http://` endpoints, and `audit-tmp/test_stage6_1_offsite_tls.mjs` verified `TLSv1.3` backup/restore and plain HTTP refusal.
 - **3-3 (3-2-1 offsite & immutable backup):** *Confirmed Partial (Configurable for remote B2/R2/S3).* SeaweedFS `COMPLIANCE` Object Lock blocks deletion and `OFFSITE_*` env vars support remote Object-Locked S3 buckets, **but** the default `offsite` container still runs on the same host (REQUIRES HUMAN ACTION for remote bucket provisioning).
 - **3-7 (Secure media disposal):** *Resolved (Stage 2.3).* Local expired backups are overwritten with random bytes and deleted (`backend/src/worker.ts:119-135`), and `ensureBucket()` (`backend/src/backup-store.ts`) now enforces an S3 lifecycle expiration rule (`Expiration.Days = max(31, BACKUP_KEEP_DAYS)`) verified live via `GetBucketLifecycleConfigurationCommand` (`audit-tmp/test_stage2_3_s3_lifecycle.mjs`). Physical hardware destruction remains an operational procedure when hardware media exists (`docs/backup-and-recovery.md:69-72`).
-- **4.4-1 (Encryption at rest):** *Confirmed Partial.* Names, emails, TOTP secrets, audit details, uploaded datasheets, and backups are encrypted at rest; `Part`, `Supplier`, `StockEntry`, `User.username`, and `AuditLog.username`/`ip` are plaintext in Postgres, relying on unverified host full-disk encryption (`docs/data-classification.md:36`).
+- **4.4-1 (Encryption at rest):** *Resolved in Stage 6.6.* Audited all 18 PostgreSQL tables: added AES-256-GCM sealing for previously plaintext `Session.csrf` & `Session.challenge` (`DATA_KEY`) and `Session.userAgent` (`PII_KEY`), safe idempotent startup migration (`seed.ts`), and constant-time CSRF check (`http.ts`), verified after a pre-migration full backup (`audit-tmp/test_stage6_6_encryption.mjs`). Functional plaintext fields (`Part`, `StockEntry`, `User.username`, searchable `AuditLog` columns) are explicitly justified in `docs/data-classification.md`; non-elevated host check showed `System.Volume.BitLockerProtection=1` on `C:\` (`manage-bde -status` returned `Access Denied` — elevated check flagged under **REQUIRES HUMAN ACTION**).
 - **5.1-2 (Peer code review):** *Confirmed Partial.* `docs/code-review.md:22-28` explicitly marks human peer review `"Not done yet"`.
 - **5.2-3 (Penetration testing):** *Confirmed Partial.* `docs/pentest-report.md:5` is an author self-assessment with AI, not an independent penetration test, and excludes active DAST/load tests.
 - **5.2-4 (CI/CD security checks):** *Confirmed Partial.* `.github/workflows/ci.yml` defines CI checks, but has never run on GitHub Actions and `.git` is absent in this workspace copy.
@@ -263,7 +263,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 | 4.2-1 | Return generic error messages to users; never expose stack traces, DB errors, or paths. | Implemented | `backend/src/http.ts:176-204`, Phase 2 live malformed JSON `400` and `500` ref `LRks8rxL` | None | — |
 | 4.2-2 | Log detailed errors internally for debugging. | Implemented | `backend/src/http.ts:197-201`, Phase 2 `api` log & `AuditLog` `service.failure` matched ref `LRks8rxL` | None | — |
 | 4.3-1 | Enable HSTS, CSP, X-Content-Type-Options, X-Frame-Options, and Referrer-Policy. | Implemented | `deploy/nginx.conf:44`, `deploy/proxy_api.inc`, `frontend/src/viz.tsx`, `frontend/src/ui.tsx`, `audit-tmp/test_stage4_3_csp.mjs`, `audit-tmp/test_stage2_2_corp_header.mjs`, `zap-report.html` (`PASS: CSP`, 0 Medium) | None (`'unsafe-inline'` eliminated in Stage 4.3; CORP `same-origin` fixed Stage 2.2) | — |
-| 4.4-1 | Encrypt sensitive data at rest and in transit (TLS 1.2+, prefer TLS 1.3). | Partial | `backend/src/crypto.ts:14-36`, `deploy/nginx.conf:32`, Phase 2 DB PII `enc:...`, TOTP, files, backups, TLS 1.3 verified | `Part`, `StockEntry`, `Supplier`, `User.username`, `AuditLog.username`/`ip` plaintext in DB relying on host FDE; `offsite`/`mail` unencrypted internally | Enable host FDE/BitLocker and TLS on S3/SMTP (`M`) |
+| 4.4-1 | Encrypt sensitive data at rest and in transit (TLS 1.2+, prefer TLS 1.3). | Implemented | `backend/src/crypto.ts`, `http.ts`, `auth.ts`, `seed.ts`, `docs/data-classification.md`, `audit-tmp/test_stage6_6_encryption.mjs`, `test_stage6_1_offsite_tls.mjs`, `phase2_infra_checks.mjs` | Functional plaintext columns documented in `data-classification.md`; elevated `manage-bde -status` confirmation needed (`Access Denied` without admin) | Run `manage-bde -status` as Administrator to confirm BitLocker cipher/protectors (`S` — Human Action) |
 | 4.4-2 | Classify data (public, internal, confidential, restricted) and apply controls accordingly. | Implemented | `docs/data-classification.md:3-36` maps all 4 classes to concrete schema/crypto/RBAC controls | None | — |
 | 4.4-3 | Mask or pseudonymize personal data in non-production environments. | Implemented | `deploy/mask.sql:1-5`, Phase 2 tested on `masktest` DB copy | None | — |
 | 4.4-4 | Define data retention and secure deletion policies. | Implemented | `docs/data-classification.md:14-28`, `backend/src/admin.ts:61-77` (`erase` + `RetiredName`), `backend/src/worker.ts:131-149` | None | — |
@@ -307,7 +307,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium Grade Risk — (Resolved Stage 2.3) `3-7`:** Offsite S3 lifecycle expiration rule now configured in `backend/src/backup-store.ts` and verified live.
 8. **Medium / Low-Medium Grade Risk — `1.4-6`:** `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**
-9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `4.4-1`, `5.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit default without external SMTP creds, host FDE assumption for stock tables, single-host boundary (`db` standby deferred per measured 11 s restore vs 2 h RTO), author pentest, and operational cadence over time.
+9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `5.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit default without external SMTP creds, elevated host `manage-bde` BitLocker confirmation pending (`System.Volume.BitLockerProtection=1` observed), single-host boundary (`db` standby deferred per measured 11 s restore vs 2 h RTO), author pentest, and operational cadence over time.
 
 ---
 

@@ -6,7 +6,7 @@ import { Reflector } from '@nestjs/core';
 import type { Session, User } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { randomToken, sha256 } from './crypto';
+import { randomToken, revealSecret, safeEqual, sealName, sealSecret, sha256 } from './crypto';
 import { Audit, Db, pushToLoki } from './core';
 import { Permission, can } from './policy';
 
@@ -129,12 +129,12 @@ export class Sessions {
     const csrf = randomToken();
     await this.db.session.create({
       data: {
-        userId, mfaDone, csrf,
+        userId, mfaDone, csrf: sealSecret(csrf),
         mfaAt: freshCode ? new Date() : null,
         accessHash: sha256(access),
         refreshHash: sha256(refresh),
         ip: clientIp(req),
-        userAgent: String(req.headers['user-agent'] ?? '').slice(0, 200),
+        userAgent: sealName(String(req.headers['user-agent'] ?? '').slice(0, 200)),
         accessExpires: new Date(Date.now() + ACCESS_MS),
         expiresAt: new Date(Date.now() + ABSOLUTE_MS),
       },
@@ -176,7 +176,8 @@ export class Guard implements CanActivate {
       throw fail(401, 'You were signed out after 15 minutes without activity.', 'IDLE');
     }
     if (session.accessExpires.getTime() < now) throw fail(401, 'Session needs refreshing.', 'REFRESH');
-    if (unsafe && req.headers['x-csrf-token'] !== session.csrf) throw fail(403, 'Security token missing or wrong.');
+    if (unsafe && !safeEqual(String(req.headers['x-csrf-token'] ?? ''), revealSecret(session.csrf)))
+      throw fail(403, 'Security token missing or wrong.');
     if (!session.mfaDone && !meta<boolean>('beforeMfa')) throw fail(401, 'Finish two-step sign-in.', 'MFA');
 
     req.user = session.user;

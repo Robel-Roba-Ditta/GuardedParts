@@ -378,3 +378,28 @@ describe('centralized Loki log serialization', () => {
     }
   });
 });
+
+describe('session CSRF, challenge, and device metadata encryption at rest', () => {
+  it('seals session CSRF tokens and userAgent at rest and verifies via revealSecret/safeEqual', async () => {
+    process.env.DATA_KEY = Buffer.alloc(32, 5).toString('base64');
+    process.env.PII_KEY = Buffer.alloc(32, 7).toString('base64');
+    const { reveal, revealSecret, safeEqual, sealSecret } = require('../src/crypto');
+    const { Sessions } = require('../src/http');
+
+    const token = 'csrf-secret-value';
+    const sealed = sealSecret(token);
+    expect(sealed.startsWith('enc:')).toBe(true);
+    expect(sealed).not.toContain(token);
+    expect(safeEqual(revealSecret(sealed), token)).toBe(true);
+    expect(safeEqual(revealSecret(sealed), 'wrong')).toBe(false);
+
+    const create = jest.fn().mockResolvedValue(undefined);
+    const cookie = jest.fn();
+    const sessions = new Sessions({ session: { create } } as never);
+    await sessions.start({ cookie } as never, { ip: '127.0.0.1', headers: { 'user-agent': 'Mozilla/5.0 UnitTest' } } as never, 1, true, true);
+    const arg = create.mock.calls[0][0].data;
+    expect(arg.csrf).toMatch(/^enc:[A-Za-z0-9+/=]+$/);
+    expect(arg.userAgent).toMatch(/^enc:[A-Za-z0-9+/=]+$/);
+    expect(reveal(arg.userAgent)).toBe('Mozilla/5.0 UnitTest');
+  });
+});

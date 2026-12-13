@@ -1,7 +1,7 @@
 /** Creates demo accounts and parts. Demo password comes from the environment; nothing is hard coded. */
 import { Audit, Db, Mailer } from './core';
 import { hashPassword } from './auth';
-import { SEALED, hmac, sealEmail, sealName } from './crypto';
+import { SEALED, hmac, sealEmail, sealName, sealSecret } from './crypto';
 import { passwordProblems } from './policy';
 import { move } from './stock';
 
@@ -14,6 +14,25 @@ async function main() {
   // Accounts stored before names and addresses were encrypted. Safe to run on every start.
   for (const u of await db.user.findMany({ where: { NOT: [{ email: { startsWith: SEALED } }, { email: { endsWith: '@invalid' } }] } }))
     await db.user.update({ where: { id: u.id }, data: { email: sealEmail(u.email), fullName: sealName(u.fullName) } });
+  // Migrate any pre-hardening Session rows so restricted CSRF/challenge secrets and userAgent are sealed at rest.
+  for (const s of await db.session.findMany({
+    where: {
+      OR: [
+        { NOT: { csrf: { startsWith: SEALED } } },
+        { NOT: { userAgent: { startsWith: SEALED } } },
+        { AND: [{ challenge: { not: null } }, { NOT: { challenge: { startsWith: SEALED } } }] },
+      ],
+    },
+  })) {
+    await db.session.update({
+      where: { id: s.id },
+      data: {
+        csrf: s.csrf.startsWith(SEALED) ? s.csrf : sealSecret(s.csrf),
+        userAgent: s.userAgent.startsWith(SEALED) ? s.userAgent : sealName(s.userAgent),
+        challenge: s.challenge && !s.challenge.startsWith(SEALED) ? sealSecret(s.challenge) : s.challenge,
+      },
+    });
+  }
   if (await db.user.count()) {
     const existingA2 = await db.user.findUnique({ where: { username: 'rahel.auditor' } });
     const retiredA2 = await db.retiredName.findUnique({ where: { hash: hmac('rahel.auditor') } });

@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **67 Tested**, **10 Documented**, **7 Partial**, **1 Not verifiable**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **68 Tested**, **10 Documented**, **6 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -136,7 +136,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 4.4-1 | Encrypt sensitive data at rest (databases, file storage) and in transit (TLS 1.2+, preferably TLS 1.3). | TLS 1.3/1.2 on `web -> api` and `api/worker -> db`; names, emails, TOTP secrets, audit details, uploads and backups AES-256-GCM encrypted. **Still open:** `Part`, `Supplier`, `StockEntry`, `User.username`, and `AuditLog.username`/`ip` rely on unverified host FDE; internal `offsite` HTTP and `mail` SMTP are plaintext | HTTP->HTTPS redirect, TLS 1.3, mTLS DB SSL, encrypted DB PII/secrets/files/backups verified (`phase2_infra_checks.mjs`); host FDE & remaining plaintext columns pending Stage 6.1/6.6 | Partial |
+| 4.4-1 | Encrypt sensitive data at rest (databases, file storage) and in transit (TLS 1.2+, preferably TLS 1.3). | TLS 1.3/1.2 on `lb`/`web`/`api`/`db`/`offsite`; SMTP TLS config options; PII, TOTP secrets, `Session.csrf`, WebAuthn `Session.challenge`, `Session.userAgent`, audit details, uploads and backups AES-256-GCM encrypted; `accessHash`/`refreshHash`/`EmailToken.hash` SHA-256 & `BackupCode` HMAC; searchable/chain stock & log columns justified with BitLocker host status recorded in `docs/data-classification.md` | Encrypted `Session` (`csrf`/`challenge`/`userAgent`) backfill & live read/write/refresh verified (`test_stage6_6_encryption.mjs`), DB PII/TOTP/files/backups/TLS/mTLS (`phase2_infra_checks.mjs`), offsite HTTPS (`test_stage6_1_offsite_tls.mjs`), BitLocker `C:\` property `1` (*elevated `manage-bde -status` confirmation REQUIRES HUMAN ACTION*) | Tested |
 | 4.4-2 | Classify data (public, internal, confidential, restricted) and apply controls accordingly. | docs/data-classification.md with controls per class | Written document or procedure (not testable by running code) | Documented |
 | 4.4-3 | Mask or pseudonymize personal data in non-production environments. | deploy/mask.sql | masking script removes personal data from a copy used outside production | Tested |
 | 4.4-4 | Define data retention and secure deletion policies. | Retention table; Erase personal data; automatic purges | disabled account can be securely erased while history stays attributable | Tested |

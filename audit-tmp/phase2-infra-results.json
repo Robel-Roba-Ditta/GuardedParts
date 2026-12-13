@@ -12,7 +12,7 @@
   {
     "name": "Tamper-evidence verified on copy DB (tampertest)",
     "ok": true,
-    "detail": "Clean chains verified (5443 audit, 4 stock); simulated tampers detected at AuditLog id=2722 & StockEntry id=1"
+    "detail": "Clean chains verified (5675 audit, 4 stock); simulated tampers detected at AuditLog id=2838 & StockEntry id=1"
   },
   {
     "name": "Non-production masking script (deploy/mask.sql) works on copy DB (masktest)",
@@ -22,12 +22,12 @@
   {
     "name": "Backups encrypted on disk, offsite S3 COMPLIANCE Object Lock enforced, api isolated from backups",
     "ok": true,
-    "detail": "Encrypted local (2026-12-13T11-47-06-926Z-full.enc), S3 ObjectLock=COMPLIANCE deleteBlocked=true, api isolated"
+    "detail": "Encrypted local (2026-12-13T12-00-34-191Z-full.enc), S3 ObjectLock=COMPLIANCE deleteBlocked=true, api isolated"
   },
   {
     "name": "mTLS enforced between proxy->api and services->db, all DB connections use SSL",
     "ok": true,
-    "detail": "proxy->api mTLS required, worker->db client cert required, DB SSL active=3 clear=0 (TLSv1.3)"
+    "detail": "proxy->api mTLS required, worker->db client cert required, DB SSL active=7 clear=0 (TLSv1.3)"
   },
   {
     "name": "Exposed ports, container users, retention settings & audit completeness",
@@ -37,7 +37,7 @@
   {
     "name": "500 generic error (no stack/path leak), internal log + service.failure audit, idle/refresh/absolute timeouts",
     "ok": true,
-    "detail": "500 generic error (ref=NARO-J-G); REFRESH & IDLE 401 codes verified; shutdown event logged"
+    "detail": "500 generic error (ref=HVB5a8jy); REFRESH & IDLE 401 codes verified; shutdown event logged"
   },
   {
     "name": "App rate limits (login 20/15m, password/forgot 5/1h) & X-Forwarded-For spoof resistance",

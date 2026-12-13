@@ -14,7 +14,7 @@ import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { Audit, Db, Mailer } from './core';
-import { decryptText, encryptText, hmac, key, randomToken, reveal, sealEmail, sealName, sha256 } from './crypto';
+import { decryptText, encryptText, hmac, key, randomToken, reveal, revealSecret, sealEmail, sealName, sealSecret, sha256 } from './crypto';
 import {
   ACCESS_MS, Allow, BeforeMfa, Public, RateLimiter, Req, Sessions, StepUp, clearSessionCookies, clientIp, fail, parse,
   setSessionCookies,
@@ -502,7 +502,7 @@ export class AuthController {
       data: { accessHash: sha256(access), refreshHash: sha256(next), usedRefresh: { push: hash }, accessExpires: new Date(Date.now() + ACCESS_MS) },
     });
     if (!rotated.count) throw fail(401, 'Sign in to continue.');
-    setSessionCookies(res, access, next, s.csrf);
+    setSessionCookies(res, access, next, revealSecret(s.csrf));
     return {};
   }
 
@@ -522,20 +522,22 @@ export class AuthController {
       rpName: 'GuardedParts', rpID: rpID(), userName: req.user.username,
       authenticatorSelection: { userVerification: 'required' },
     });
-    await this.db.session.update({ where: { id: req.session.id }, data: { challenge: options.challenge } });
+    await this.db.session.update({ where: { id: req.session.id }, data: { challenge: sealSecret(options.challenge) } });
     return options;
   }
 
   @StepUp() @Post('passkey/register')
   async registerPasskey(@Body() body: unknown, @Request() req: Req) {
     const d = parse(passkeyRegSchema, body) as unknown as RegistrationResponseJSON;
+    const expectedChallenge = req.session.challenge ? revealSecret(req.session.challenge) : '';
     const v = await verifyRegistrationResponse({
-      response: d, expectedChallenge: req.session.challenge ?? '', expectedOrigin: origin(), expectedRPID: rpID(),
+      response: d, expectedChallenge, expectedOrigin: origin(), expectedRPID: rpID(),
       requireUserVerification: true,
     }).catch(() => null);
     if (!v?.verified || !v.registrationInfo) throw fail(400, 'The device could not be registered.');
     const c = v.registrationInfo.credential;
     await this.db.passkey.create({ data: { id: c.id, userId: req.user.id, publicKey: Buffer.from(c.publicKey), counter: c.counter } });
+    await this.db.session.update({ where: { id: req.session.id }, data: { challenge: null } });
     await this.audit.record({ category: 'auth', action: 'passkey.added', username: req.user.username, ip: clientIp(req) });
     return {};
   }
@@ -545,7 +547,7 @@ export class AuthController {
     const keys = await this.db.passkey.findMany({ where: { userId: req.user.id } });
     if (!keys.length) throw fail(404, 'No fingerprint or face sign-in is set up. Use your authenticator code.');
     const options = await generateAuthenticationOptions({ rpID: rpID(), userVerification: 'required', allowCredentials: keys.map((k) => ({ id: k.id })) });
-    await this.db.session.update({ where: { id: req.session.id }, data: { challenge: options.challenge } });
+    await this.db.session.update({ where: { id: req.session.id }, data: { challenge: sealSecret(options.challenge) } });
     return options;
   }
 
@@ -554,8 +556,9 @@ export class AuthController {
     const d = parse(passkeyAuthSchema, body);
     await this.limiter.hit(`mfa:${req.user.id}`, 10, 15 * 60_000);
     const k = await this.db.passkey.findFirst({ where: { id: d.id, userId: req.user.id } });
+    const expectedChallenge = req.session.challenge ? revealSecret(req.session.challenge) : '';
     const v = k && await verifyAuthenticationResponse({
-      response: d as unknown as AuthenticationResponseJSON, expectedChallenge: req.session.challenge ?? '', expectedOrigin: origin(), expectedRPID: rpID(),
+      response: d as unknown as AuthenticationResponseJSON, expectedChallenge, expectedOrigin: origin(), expectedRPID: rpID(),
       credential: { id: k.id, publicKey: new Uint8Array(k.publicKey), counter: k.counter }, requireUserVerification: true,
     }).catch(() => null);
     const matched = !!k && !!v && v.verified;
@@ -563,6 +566,7 @@ export class AuthController {
       throw fail(401, 'That did not match. Use your authenticator code.', 'BAD_CODE');
     }
     await this.db.passkey.update({ where: { id: k.id }, data: { counter: v.authenticationInfo.newCounter } });
+    await this.db.session.update({ where: { id: req.session.id }, data: { challenge: null } });
     await this.completeMfa(req, res, 'passkey');
     return {};
   }
@@ -582,7 +586,11 @@ export class AccountController {
       this.db.passkey.findMany({ where: { userId: req.user.id }, select: { id: true, createdAt: true } }),
       this.db.backupCode.count({ where: { userId: req.user.id, usedAt: null } }),
     ]);
-    return { user: publicUser(req.user), sessions, passkeys, codesLeft, currentSession: req.session.id };
+    return {
+      user: publicUser(req.user),
+      sessions: sessions.map((s) => ({ ...s, userAgent: reveal(s.userAgent) })),
+      passkeys, codesLeft, currentSession: req.session.id,
+    };
   }
 
   /** Email and username are identity data and are changed by an administrator. */

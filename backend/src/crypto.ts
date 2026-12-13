@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /** 32-byte keys are read from the environment; there is deliberately no default. */
 export function key(name: 'DATA_KEY' | 'LOG_KEY' | 'HMAC_KEY' | 'PII_KEY'): Buffer {
@@ -34,6 +34,15 @@ export const sealEmail = (s: string) =>
   SEALED + encrypt(Buffer.from(s), key('PII_KEY'), Buffer.from(hmac(`email:${s}`), 'hex').subarray(0, 12)).toString('base64');
 /** Placeholders of erased and masked accounts are stored in clear and returned as they are. */
 export const reveal = (s: string) => (s.startsWith(SEALED) ? decryptText(s.slice(SEALED.length), key('PII_KEY')) : s);
+/** Restricted session secrets and challenges are sealed at rest under DATA_KEY with a fresh random IV. */
+export const sealSecret = (s: string) => SEALED + encryptText(s, key('DATA_KEY'));
+export const revealSecret = (s: string) => (s.startsWith(SEALED) ? decryptText(s.slice(SEALED.length), key('DATA_KEY')) : s);
+/** Constant-time string comparison for CSRF and secret token checks. */
+export function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+}
 
 export interface Chained {
   prevHash: string;
