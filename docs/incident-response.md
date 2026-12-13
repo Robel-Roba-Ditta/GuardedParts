@@ -10,20 +10,33 @@
 | Communications | Operations management | Staff, suppliers, authorities |
 | Every user | All staff | Report immediately |
 
-## Contacts
+## Contacts (`REQUIRES HUMAN ACTION` — 6.1-3)
 
-Names and addresses below are the demonstration accounts. **Phone numbers are still to be filled in**, and the people replaced with real staff, before real use.
+**Status:** Internal staff entries below are **DEMO PLACEHOLDERS ONLY** matching the seeded demonstration accounts (`@guardedparts.local`), and real phone numbers have **not** been collected. Before production use or course grading submission that requires a live roster, a human project owner must replace every internal placeholder with verified real contacts (**role, real full name, verified phone number, and real email**). Do **not** fabricate phone numbers or staff identities.
 
-| Who | Name | Phone | Email or web |
+### Demo Accounts Reference (DO NOT USE FOR REAL INCIDENTS — DEMO PLACEHOLDERS)
+| Role | Placeholder Name | Phone | Demo Account Email |
 |---|---|---|---|
-| Incident lead | Sara Mekonnen | to be filled | sara.auditor@guardedparts.local |
-| Deputy incident lead | Hana Bekele | to be filled | hana.manager@guardedparts.local |
-| System Administrator | Abel Tesfaye | to be filled | abel.admin@guardedparts.local |
-| Store Manager | Hana Bekele | to be filled | hana.manager@guardedparts.local |
-| Operations management | to be named | to be filled | to be filled |
-| Ethiopian Communications Authority (data breaches) | | confirm on the website | https://eca.et |
-| INSA, Ethio-CERT (cyber incidents) | | confirm on the website | https://ethiocert.insa.gov.et |
-| Police (computer crime) | | local station | |
+| Incident lead (Auditor) | Sara Mekonnen *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `sara.auditor@guardedparts.local` |
+| Backup incident lead (Auditor) | Rahel Girma *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `rahel.auditor@guardedparts.local` |
+| Deputy incident lead (Store Manager) | Hana Bekele *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `hana.manager@guardedparts.local` |
+| System Administrator | Abel Tesfaye *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `abel.admin@guardedparts.local` |
+
+### Production Incident Response Roster (`REQUIRES HUMAN ACTION` — Fill Real Details)
+| IR Role | Real Full Name | Primary Phone (24/7 / Mobile) | Real Email Address | Backup / Escalation Contact |
+|---|---|---|---|---|
+| Incident Lead (Security Auditor) | | | | |
+| Deputy Incident Lead (Store Manager) | | | | |
+| System / Infrastructure Administrator | | | | |
+| Operations Management / Faculty Sponsor | | | | |
+| On-Call Legal / Compliance Advisor | | | | |
+
+### External Authorities & Escalation Portals
+| Authority | Purpose | Phone | Website |
+|---|---|---|---|
+| Ethiopian Communications Authority (ECA) | Personal data breach notifications (`1321/2024`) | Confirm current hotline on official portal | https://eca.et |
+| INSA / Ethio-CERT | Cyber incident coordination & reporting (`958/2016`) | Confirm current hotline on official portal | https://ethiocert.insa.gov.et / https://insa.gov.et |
+| Ministry of Justice / Local Police | Computer crime formal reporting | Local station / emergency line | https://www.justice.gov.et |
 
 ## Severity and escalation
 

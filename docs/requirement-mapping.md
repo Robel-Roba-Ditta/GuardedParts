@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **68 Tested**, **10 Documented**, **6 Partial**, **1 Not verifiable**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **68 Tested**, **6 Documented**, **10 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -155,7 +155,7 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 5.1-1 | Follow secure coding standards (e.g., OWASP ASVS, OWASP Top 10). | OWASP Top 10 mapping in docs/secure-development.md | unit tests of password, access, integrity and input rules | Tested |
-| 5.1-2 | Conduct peer code reviews with a security focus. | Review checklist (.github/pull_request_template.md); independent AI review recorded in docs/code-review.md. **Still open:** No person other than the author has reviewed the code: have a classmate do it and sign docs/code-review.md | Written document or procedure (not testable by running code) | Partial |
+| 5.1-2 | Conduct peer code reviews with a security focus. | Review checklist (`.github/pull_request_template.md`), priority-file ASVS peer checklist and blank sign-off table (`docs/code-review.md` Review 2), plus AI audit (`docs/code-review.md` Review 1). **Still open (`REQUIRES HUMAN ACTION`):** No person other than the author has completed and signed Review 2 | Written template ready (`docs/code-review.md`); human sign-off pending | Partial |
 | 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Secrets generated per install, ignored by git; startup fails without them | Gitleaks (`tests/ops.sh --scans`, `docs/test-results/static-scans.md`, `test_stage2_5_scanners.mjs`) reports `no leaks found`; secrets generated per install | Tested |
 
 ## 5.2 Security Testing
@@ -164,8 +164,8 @@
 |---|---|---|---|---|
 | 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST), OWASP ZAP baseline (passive), and OWASP ZAP full scan with Ajax Spider (active DAST against staging): `tests/ops.sh` and `.github/workflows/ci.yml` | Semgrep SAST (`tests/ops.sh --scans`, 0 findings), OWASP ZAP baseline (`0` High/Medium/Low, `60 PASS`, `zap-report.html`), and OWASP ZAP active Ajax Spider scan on staging (`0` High/Medium/Low, `114 PASS` across 20 URLs, `zap-active-report.html`/`json`) | Tested |
 | 5.2-2 | Conduct dependency scanning for known vulnerabilities. | npm audit across full and production trees (0 vulnerabilities in backend, frontend, and tests after Jest 30 upgrade and glob/minimatch overrides) | dependency scan (`test_stage2_4_audit.mjs`): 0 vulnerabilities in backend, frontend, and tests | Tested |
-| 5.2-3 | Perform penetration testing before major releases. | Scripted attack cases and ZAP active scan documented in `docs/pentest-report.md`. *Note: Self-assessment by the author + AI/ZAP, not an independent penetration test (REQUIRES HUMAN ACTION before production)* | Written document or procedure (not testable by running code) | Documented |
-| 5.2-4 | Integrate security checks into the CI/CD pipeline. | `.github/workflows/ci.yml`: build, tests, `npm audit`, Semgrep (`--metrics=off --exclude docs/test-results`), Gitleaks (`safe.directory`), staging DAST. **Still open:** Non-PoW CI steps verified locally (`tests/ops.sh --scans`, `zap-baseline.py`), but the workflow has never executed on GitHub Actions until pushed (Stage 7.5 — REQUIRES HUMAN ACTION) | Local validation of `npm audit`/`build`/`test`, `tests/ops.sh --scans`, and `zap-baseline.py` on staging (`zap-report.html`); `.github/workflows/ci.yml` updated for Ubuntu/Docker `safe.directory` | Partial |
+| 5.2-3 | Perform penetration testing before major releases. | Scripted attack suite (`phase2_app_checks.mjs`) and staging OWASP ZAP Ajax active scan (`0` High/Medium/Low, `114 PASS`) recorded in `docs/pentest-report.md`. **Still open (`REQUIRES HUMAN ACTION`):** Self-assessment by author/tools only, not an independent third-party penetration test | Self-assessment active scan & written report (`docs/pentest-report.md`); external tester pending | Partial |
+| 5.2-4 | Integrate security checks into the CI/CD pipeline. | `.github/workflows/ci.yml`: build, tests, `npm audit`, Semgrep (`--metrics=off --exclude docs/test-results`), Gitleaks (`safe.directory`), staging DAST. **Still open (`REQUIRES HUMAN ACTION`):** Non-PoW CI steps verified locally (`tests/ops.sh --scans`, `zap-baseline.py`), pending push to GitHub so GitHub Actions executes cleanly | Local validation of `npm audit`/`build`/`test`, `tests/ops.sh --scans`, and `zap-baseline.py` on staging (`zap-report.html`); `.github/workflows/ci.yml` updated for Ubuntu/Docker `safe.directory`; remote GitHub Actions run pending | Partial |
 
 ## 5.3 Secure Deployment
 
@@ -181,7 +181,7 @@
 |---|---|---|---|---|
 | 6.1-1 | Define roles and responsibilities for incident handling. | docs/incident-response.md: roles | Written document or procedure (not testable by running code) | Documented |
 | 6.1-2 | Establish procedures for detection, containment, eradication, recovery, and post-incident review. | docs/incident-response.md: detect, contain, eradicate, recover, review | Written document or procedure (not testable by running code) | Documented |
-| 6.1-3 | Maintain contact lists and escalation paths. | docs/incident-response.md: contact table and escalation path. **Still open:** The table uses demonstration accounts and has no phone numbers: fill in real people and numbers | Written document or procedure (not testable by running code) | Partial |
+| 6.1-3 | Maintain contact lists and escalation paths. | `docs/incident-response.md` escalation routing table and authorities (`eca.et`, `ethiocert.insa.gov.et`, `justice.gov.et`), with demo contacts clearly labeled **`DEMO PLACEHOLDER`** and a blank **`Production Incident Response Roster` (`REQUIRES HUMAN ACTION`)** awaiting real staff names, phones, and emails | Written template & escalation path (`docs/incident-response.md`); real staff names/phones/emails pending | Partial |
 
 ## 6.2 Business Continuity and Disaster Recovery
 
@@ -196,14 +196,14 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 6.3-1 | Train users on phishing, password hygiene, MFA, and incident reporting. | Guidance screen and docs/training.md | every user can open the awareness guidance | Tested |
-| 6.3-2 | Run periodic awareness campaigns and simulated phishing tests. | Campaign calendar (`docs/training.md`) and built-in endpoint (`admin.ts`). **Still open:** Only demo accounts exist; no real human staff campaign or quiz has been run | feature exists in code (`GET/POST /api/awareness`), not yet executed with real participants (Stage 7.3) | Partial |
+| 6.3-2 | Run periodic awareness campaigns and simulated phishing tests. | Quarterly awareness schedule, pre-exercise authorization/execution plan, and blank execution log (`docs/training.md`, `REQUIRES HUMAN ACTION`), backed by `POST /api/awareness/campaign` (`admin.ts`). **Still open:** Only demo accounts exist; real human awareness campaign and phishing test have not yet been executed | Feature (`GET/POST /api/awareness`) and written plan (`docs/training.md`) ready; human campaign execution pending | Partial |
 
 ## 8 Compliance and Governance
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 8-1 | Identify applicable legal and regulatory requirements (e.g., data protection laws). | docs/compliance.md: Proclamations 1321/2024 and 958/2016. *Note: Summarised from secondary sources; check the official text* | Written document or procedure (not testable by running code) | Documented |
+| 8-1 | Identify applicable legal and regulatory requirements (e.g., data protection laws). | `docs/compliance.md` cites verified Federal Negarit Gazette publication records (Proclamation No. 1321/2024 on 24 July 2024, ECA `https://eca.et`; Proclamation No. 958/2016 on 7 July 2016 Year 22 No. 83, Article 24 & Article 2(5) 1-year retention, INSA `https://insa.gov.et`, Ethio-CERT `https://ethiocert.insa.gov.et`, Ministry of Justice `https://www.justice.gov.et`). **Still open (`REQUIRES HUMAN ACTION`):** Exact uninspected Gazette PDF article numbers and scope clauses are marked `UNVERIFIED, check against the official Gazette` | Verified official portal URLs & publication dates (`docs/compliance.md`); direct Gazette PDF clause audit pending | Partial |
 | 8-2 | Maintain security policies and acceptable use policies. | docs/security-policy.md | Written document or procedure (not testable by running code) | Documented |
-| 8-3 | Conduct periodic security reviews and audits. | Review and audit calendar in docs/compliance.md. *Note: The calendar is defined; the periodic reviews happen over time* | Written document or procedure (not testable by running code) | Documented |
-| 8-4 | Track and remediate identified risks using a risk register. | docs/risk-register.md | Written document or procedure (not testable by running code) | Documented |
-| 8-5 | Document change management procedures for security-relevant changes | Change management in docs/compliance.md; PR template | Written document or procedure (not testable by running code) | Documented |
+| 8-3 | Conduct periodic security reviews and audits. | Review calendar and pre-filled `Periodic Security Review Minutes Template` with audit-derived agenda (`docs/compliance.md`, `REQUIRES HUMAN ACTION`). **Still open:** Initial management/auditor review meeting & signatures must be recorded by humans | Written schedule & pre-filled agenda template (`docs/compliance.md`); human meeting minutes pending | Partial |
+| 8-4 | Track and remediate identified risks using a risk register. | docs/risk-register.md (`R1`–`R23` tracked with owners, ratings, mitigations, and review dates) | Written document or procedure (not testable by running code) | Documented |
+| 8-5 | Document change management procedures for security-relevant changes | Change management procedure (`docs/compliance.md`), `.github/pull_request_template.md`, local Git commit history on `hardening`. **Still open (`REQUIRES HUMAN ACTION`):** Push to GitHub and enforce PR reviews (`5.2-4`) | Written procedure & local commits (`git log`); remote GitHub PR workflow pending | Partial |

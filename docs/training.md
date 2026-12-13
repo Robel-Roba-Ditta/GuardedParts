@@ -38,15 +38,36 @@ All users at joining (before receiving a role above Technician) and every year. 
 
 Pass mark 4 of 5. Record name, date and score.
 
-## Campaigns
+## Awareness Campaign Schedule (`REQUIRES HUMAN ACTION` — 6.3-2)
 
-| Month | Campaign |
-|---|---|
-| January | Passwords and password managers |
-| April | Phishing simulation |
-| July | MFA and device loss |
-| October | Phishing simulation and incident reporting |
+The annual awareness calendar below assigns quarterly focus topics matching the 4 training modules and simulated phishing cycles. Execution requires real staff/participant attendance and signed completion tracking.
 
-## Simulated phishing
+| Quarter | Target Month | Topic | Target Audience | Delivery & Verification Mechanism | Target Metric |
+|---|---|---|---|---|---|
+| Q1 | January | Passwords, HIBP & Password Hygiene | All 5 roles | Training tab Module 1 + 5-question check + password manager briefing | >= 95% quiz score >= 4/5 |
+| Q2 | April | Phishing Simulation #1 & URL/QR Inspection | Technicians, Storekeepers, Managers | GuardedParts simulated phishing campaign + debrief | < 10% click rate; 100% clickers briefed |
+| Q3 | July | MFA, WebAuthn Passkeys & Device/Backup-Code Loss | All roles (priority: Admins & Auditors) | Training tab Module 2 + MFA recovery & backup-code drill | 100% active MFA verified |
+| Q4 | October | Phishing Simulation #2 & Incident Reporting (`15-min` triage) | All roles | GuardedParts simulated phishing campaign + Module 3 IR reporting drill | >= 80% report rate; zero unescalated incidents |
 
-On the **Users** page the Security Auditor presses *Send practice emails*. Each person receives a unique link; clicking it shows an explanation and is counted. Results are used to plan training, not to punish. Get management approval and tell staff that exercises happen (not when).
+## Simulated Phishing Exercise Plan (`REQUIRES HUMAN ACTION` — 6.3-2)
+
+GuardedParts provides built-in campaign mechanics (`POST /api/awareness/campaign` on the **Users** page for the Security Auditor, generating per-user unique landing tokens and non-punitive feedback counters). Technical functionality is implemented; **human campaign execution against real participants has not been conducted yet**.
+
+### Pre-Exercise Authorization & Safety Rules
+1. Obtain written approval from operations management / course supervisor before launching a live exercise.
+2. Restrict recipients strictly to authorized project participants or real organization staff (never target external addresses).
+3. Publish general policy notice telling staff that periodic phishing tests occur, **without** disclosing dates, sender templates, or lures.
+4. Keep simulations educational and non-punitive; never collect real passwords on the landing endpoint (`/awareness/landing`).
+
+### Execution Procedure
+1. **Launch:** Log in as Security Auditor (`sara.auditor` or `rahel.auditor`), open the **Users** / **Awareness** panel, and trigger *Send practice emails* (or verify SMTP/Mailpit delivery in staging first).
+2. **Observe (7-day window):** Monitor link clicks and user-initiated incident reports to the Incident Lead (`incident-response.md`).
+3. **Remediate & Debrief:** Assign refresher Module 1–3 review within 5 business days to every participant who clicked the simulated link.
+4. **Record:** Complete the execution log below strictly with observed numbers from the actual campaign. Do **not** invent campaign metrics.
+
+### Campaign & Phishing Execution Record (`REQUIRES HUMAN ACTION` — Do Not Fabricate)
+
+| Date | Quarter / Topic | Type (Awareness / Phishing) | Facilitator | Recipients Count | Quiz Pass Rate (>=4/5) / Click Rate | Refresher Completed | Facilitator Signature |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
+| | | | | | | | |
