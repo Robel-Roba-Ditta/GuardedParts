@@ -75,4 +75,17 @@ for (const partialId of ['1.2-3', '3-3', '5.1-2', '5.2-3', '5.2-4', '6.1-3', '6.
   assert.ok(row && row.endsWith('| Partial |'), `Expected ${partialId} to be Partial in requirement-mapping.md`);
 }
 
-console.log('PASS | Stage 7: human-action templates, legal citations, Gazette caveats, and requirement-mapping checks verified');
+// Check audit-report.md BEFORE vs AFTER 85-row totals
+const ar = fs.readFileSync(path.join(ROOT, 'docs', 'audit-report.md'), 'utf8');
+const arRows = ar.split(/\r?\n/).filter((l) => /^\|\s*(?:[1-6](?:\.[1-5])?-\d+|8-\d+)\s*\|/.test(l));
+assert.equal(arRows.length, 85, `Expected 85 BEFORE vs AFTER rows in audit-report.md, got ${arRows.length}`);
+const tally = { before: {}, after: {} };
+for (const r of arRows) {
+  const cols = r.split('|').map((c) => c.trim());
+  tally.before[cols[3]] = (tally.before[cols[3]] || 0) + 1;
+  tally.after[cols[4]] = (tally.after[cols[4]] || 0) + 1;
+}
+assert.deepEqual(tally.before, { Implemented: 59, Partial: 24, 'Not verifiable': 2 });
+assert.deepEqual(tally.after, { Implemented: 74, Partial: 10, 'Not verifiable': 1 });
+
+console.log('PASS | Stage 7: human-action templates, legal citations, Gazette caveats, requirement-mapping, and 85-row audit-report math verified');
