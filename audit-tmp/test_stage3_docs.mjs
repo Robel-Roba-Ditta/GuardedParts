@@ -14,10 +14,10 @@ const statusOf = (id) => {
   assert.ok(line, `Missing row ${id} in requirement-mapping.md`);
   return line.split('|').slice(-2, -1)[0].trim();
 };
-for (const tested of ['1.2-5', '1.3-1', '1.3-6', '1.5-3', '2.5-2', '3-2', '3-7', '5.1-3', '5.2-2', '5.3-2', '4.1-1', '4.3-1']) {
+for (const tested of ['1.2-5', '1.3-1', '1.3-6', '1.5-3', '2.5-2', '3-2', '3-7', '5.1-3', '5.2-1', '5.2-2', '5.3-2', '4.1-1', '4.3-1']) {
   assert.equal(statusOf(tested), 'Tested', `Expected ${tested} to be Tested`);
 }
-for (const partial of ['1.2-3', '2.4-1', '4.4-1', '5.2-1', '6.2-3', '6.3-2']) {
+for (const partial of ['1.2-3', '2.4-1', '4.4-1', '6.2-3', '6.3-2']) {
   assert.equal(statusOf(partial), 'Partial', `Expected ${partial} to be Partial`);
 }
 assert.equal(statusOf('1.2-2'), 'Not verifiable');
@@ -29,6 +29,7 @@ for (const alert of [
   'Cross-Origin-Resource-Policy Header Missing or Invalid',
   'Modern Web Application',
   'Re-examine Cache-control Directives',
+  'User Agent Fuzzer',
   'Storable but Non-Cacheable Content',
 ]) {
   assert.ok(pr.includes(alert), `pentest-report.md missing ZAP alert: ${alert}`);

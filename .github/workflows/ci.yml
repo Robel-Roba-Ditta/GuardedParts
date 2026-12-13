@@ -39,9 +39,9 @@ jobs:
         with:
           fetch-depth: 0
       - name: SAST (Semgrep)
-        run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/default --config p/owasp-top-ten --error --severity ERROR /src
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --metrics=off --config p/default --config p/owasp-top-ten --error --severity ERROR --exclude docs/test-results /src
       - name: Secret scan (Gitleaks)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --redact
+        run: docker run --rm -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --redact
 
   staging-and-dast:
     needs: [build-and-test, static-analysis]

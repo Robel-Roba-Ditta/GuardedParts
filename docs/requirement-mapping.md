@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **64 Tested**, **10 Documented**, **10 Partial**, **1 Not verifiable**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **65 Tested**, **10 Documented**, **9 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -162,10 +162,10 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST) and OWASP ZAP (DAST): tests/ops.sh and CI. **Still open:** Active ZAP attack scan has not yet run (pending Stage 6.3) | Semgrep SAST (`test_stage2_5_scanners.mjs`) reports 0 findings (561 rules / 96 files); ZAP baseline post-Stage 4.3 reports 0 High, 0 Medium, 1 Low, `PASS: CSP` (`zap-report.html`) | Partial |
+| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST), OWASP ZAP baseline (passive), and OWASP ZAP full scan with Ajax Spider (active DAST against staging): `tests/ops.sh` and `.github/workflows/ci.yml` | Semgrep SAST (`tests/ops.sh --scans`, 0 findings), OWASP ZAP baseline (`0` High/Medium/Low, `60 PASS`, `zap-report.html`), and OWASP ZAP active Ajax Spider scan on staging (`0` High/Medium/Low, `114 PASS` across 20 URLs, `zap-active-report.html`/`json`) | Tested |
 | 5.2-2 | Conduct dependency scanning for known vulnerabilities. | npm audit across full and production trees (0 vulnerabilities in backend, frontend, and tests after Jest 30 upgrade and glob/minimatch overrides) | dependency scan (`test_stage2_4_audit.mjs`): 0 vulnerabilities in backend, frontend, and tests | Tested |
-| 5.2-3 | Perform penetration testing before major releases. | Scripted attack cases and scans, written up in docs/pentest-report.md. *Note: Self-assessment by the author, not an independent penetration test* | Written document or procedure (not testable by running code) | Documented |
-| 5.2-4 | Integrate security checks into the CI/CD pipeline. | .github/workflows/ci.yml: build, tests, SAST, secrets, dependencies, DAST. **Still open:** The workflow has never run on GitHub; its steps were run locally | Written document or procedure (not testable by running code) | Partial |
+| 5.2-3 | Perform penetration testing before major releases. | Scripted attack cases and ZAP active scan documented in `docs/pentest-report.md`. *Note: Self-assessment by the author + AI/ZAP, not an independent penetration test (REQUIRES HUMAN ACTION before production)* | Written document or procedure (not testable by running code) | Documented |
+| 5.2-4 | Integrate security checks into the CI/CD pipeline. | `.github/workflows/ci.yml`: build, tests, `npm audit`, Semgrep (`--metrics=off --exclude docs/test-results`), Gitleaks (`safe.directory`), staging DAST. **Still open:** Non-PoW CI steps verified locally (`tests/ops.sh --scans`, `zap-baseline.py`), but the workflow has never executed on GitHub Actions until pushed (Stage 7.5 — REQUIRES HUMAN ACTION) | Local validation of `npm audit`/`build`/`test`, `tests/ops.sh --scans`, and `zap-baseline.py` on staging (`zap-report.html`); `.github/workflows/ci.yml` updated for Ubuntu/Docker `safe.directory` | Partial |
 
 ## 5.3 Secure Deployment
 
