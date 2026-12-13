@@ -130,7 +130,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 4.3-1 | Enable HSTS, Content Security Policy (CSP), X-Content-Type-Options, X-Frame-Options, and Referrer-Policy. | HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, COOP, CORP (deploy/nginx.conf) | HSTS, CSP, nosniff, frame, referrer, COOP=same-origin, CORP=same-origin headers on pages, assets, and API (`test_stage2_2_corp_header.mjs`); no CSP violations or script errors | Tested |
+| 4.3-1 | Enable HSTS, Content Security Policy (CSP), X-Content-Type-Options, X-Frame-Options, and Referrer-Policy. | HSTS, strict CSP (zero `'unsafe-inline'`: `style-src 'self'; style-src-elem 'self'`), X-Content-Type-Options, X-Frame-Options, Referrer-Policy, COOP, CORP (`deploy/nginx.conf`) | HSTS, strict CSP (`test_stage4_3_csp.mjs`), nosniff, frame, referrer, COOP=same-origin, CORP=same-origin verified (`test_stage2_2_corp_header.mjs`); ZAP `PASS: CSP [10055]`; zero CSP violations | Tested |
 
 ## 4.4 Data Protection
 
@@ -162,7 +162,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST) and OWASP ZAP (DAST): tests/ops.sh and CI. **Still open:** Passive ZAP scan flagged Medium CSP `style-src 'unsafe-inline'` and active scan has not run yet | Semgrep SAST (`test_stage2_5_scanners.mjs`) reports 0 findings (561 rules / 96 files); passive ZAP report exists with 1 Medium CSP item pending Stage 4.3/6.3 | Partial |
+| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST) and OWASP ZAP (DAST): tests/ops.sh and CI. **Still open:** Active ZAP attack scan has not yet run (pending Stage 6.3) | Semgrep SAST (`test_stage2_5_scanners.mjs`) reports 0 findings (561 rules / 96 files); ZAP baseline post-Stage 4.3 reports 0 High, 0 Medium, 1 Low, `PASS: CSP` (`zap-report.html`) | Partial |
 | 5.2-2 | Conduct dependency scanning for known vulnerabilities. | npm audit across full and production trees (0 vulnerabilities in backend, frontend, and tests after Jest 30 upgrade and glob/minimatch overrides) | dependency scan (`test_stage2_4_audit.mjs`): 0 vulnerabilities in backend, frontend, and tests | Tested |
 | 5.2-3 | Perform penetration testing before major releases. | Scripted attack cases and scans, written up in docs/pentest-report.md. *Note: Self-assessment by the author, not an independent penetration test* | Written document or procedure (not testable by running code) | Documented |
 | 5.2-4 | Integrate security checks into the CI/CD pipeline. | .github/workflows/ci.yml: build, tests, SAST, secrets, dependencies, DAST. **Still open:** The workflow has never run on GitHub; its steps were run locally | Written document or procedure (not testable by running code) | Partial |

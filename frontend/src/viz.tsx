@@ -23,6 +23,7 @@ export function RackMap({ parts }: { parts: any[] }) {
     aisles.set(aisle, bays);
   }
   const width = Math.min(8, Math.max(5, ...[...aisles.values()].flatMap((b) => [...b.keys()])));
+  const colsClass = ({ 5: 'grid-cols-5', 6: 'grid-cols-6', 7: 'grid-cols-7', 8: 'grid-cols-8' } as Record<number, string>)[width] ?? 'grid-cols-5';
   return (
     <>
       <div className="overflow-x-auto pb-1">
@@ -32,7 +33,7 @@ export function RackMap({ parts }: { parts: any[] }) {
               <span className="grid w-6 shrink-0 place-items-center text-[13px] font-bold text-mute">
                 <span className="sr-only">Aisle </span>{aisle}
               </span>
-              <div className="grid flex-1 gap-2 border-b-2 border-edge pb-2" style={{ gridTemplateColumns: `repeat(${width}, minmax(0, 1fr))` }}>
+              <div className={`grid flex-1 gap-2 border-b-2 border-edge pb-2 ${colsClass}`}>
                 {Array.from({ length: width }, (_, i) => {
                   const here = bays.get(i + 1);
                   if (!here) return <span key={i} aria-hidden="true" className="h-12 rounded-lg border border-dashed border-line" />;
@@ -67,12 +68,14 @@ export function RackMap({ parts }: { parts: any[] }) {
 export function Meter({ stock, reorderLevel }: { stock: number; reorderLevel: number }) {
   const max = Math.max(stock, reorderLevel * 2, 1);
   const state = health({ stock, reorderLevel });
+  const pct = Math.max(0, Math.min(100, (stock / max) * 100));
+  const notch = Math.max(0, Math.min(98.5, (reorderLevel / max) * 100));
+  const toneClass = state === 'ok' ? 'fill-brand' : state === 'low' ? 'fill-amber' : 'fill-bad';
   return (
-    <span aria-hidden="true" className="relative block h-2 w-full overflow-hidden rounded-full bg-line">
-      <span className={`block h-full rounded-full ${state === 'ok' ? 'bg-brand' : state === 'low' ? 'bg-amber' : 'bg-bad'}`}
-        style={{ width: `${(stock / max) * 100}%` }} />
-      <span className="absolute inset-y-0 w-0.5 bg-ink/50" style={{ left: `${(reorderLevel / max) * 100}%` }} />
-    </span>
+    <svg aria-hidden="true" viewBox="0 0 100 8" preserveAspectRatio="none" className="block h-2 w-full overflow-hidden rounded-full bg-line">
+      {pct > 0 && <rect x="0" y="0" width={pct} height="8" rx="4" className={toneClass} />}
+      <rect x={notch} y="0" width="1.5" height="8" className="fill-ink/50" />
+    </svg>
   );
 }
 
@@ -81,15 +84,20 @@ export function Ranked({ rows, format }: { rows: [string, number][]; format: (v:
   const max = Math.max(1, ...rows.map(([, v]) => v));
   return (
     <ul className="space-y-3">
-      {rows.map(([label, value]) => (
-        <li key={label}>
-          <div className="mb-1 flex justify-between gap-3 text-[13px]">
-            <span className="font-medium">{label}</span>
-            <span className="nums text-mute">{format(value)}</span>
-          </div>
-          <span aria-hidden="true" className="block h-2 rounded-r bg-brand" style={{ width: value ? `${Math.max(1.5, (value / max) * 100)}%` : 0 }} />
-        </li>
-      ))}
+      {rows.map(([label, value]) => {
+        const pct = value ? Math.max(1.5, Math.min(100, (value / max) * 100)) : 0;
+        return (
+          <li key={label}>
+            <div className="mb-1 flex justify-between gap-3 text-[13px]">
+              <span className="font-medium">{label}</span>
+              <span className="nums text-mute">{format(value)}</span>
+            </div>
+            <svg aria-hidden="true" viewBox="0 0 100 8" preserveAspectRatio="none" className="block h-2 w-full">
+              {pct > 0 && <rect x="0" y="0" width={pct} height="8" rx="2" className="fill-brand" />}
+            </svg>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -105,11 +113,16 @@ export function Columns({ title, days, values, tone }: { title: string; days: st
         <b className="nums text-xl">{total}</b>
       </figcaption>
       <div aria-hidden="true" className="mt-2 flex h-14 items-end gap-0.5 border-b border-edge">
-        {values.map((v, i) => (
-          <span key={days[i]} title={`${days[i]}: ${v}`} className="flex h-full flex-1 items-end">
-            <span className={`w-full rounded-t ${tone === 'bad' ? 'bg-bad' : 'bg-brand'}`} style={{ height: v ? `${Math.max(6, (v / max) * 100)}%` : 0 }} />
-          </span>
-        ))}
+        {values.map((v, i) => {
+          const h = v ? Math.max(6, Math.min(100, (v / max) * 100)) : 0;
+          return (
+            <span key={days[i]} title={`${days[i]}: ${v}`} className="flex h-full flex-1 items-end">
+              <svg aria-hidden="true" viewBox="0 0 10 100" preserveAspectRatio="none" className="block h-full w-full">
+                {h > 0 && <rect x="0" y={100 - h} width="10" height={h} rx="1" className={tone === 'bad' ? 'fill-bad' : 'fill-brand'} />}
+              </svg>
+            </span>
+          );
+        })}
       </div>
       <p className="sr-only">{days.map((d, i) => `${d}: ${values[i]}`).join('; ')}</p>
     </figure>

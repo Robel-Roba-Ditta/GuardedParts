@@ -138,13 +138,18 @@ export function Stat({ label, value, note, icon, tone = 'brand', to }: {
 export const Stats = ({ children }: { children: ReactNode }) =>
   <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">{children}</div>;
 
+const AVATAR_TONES = [
+  'bg-[#1f4e5f]', 'bg-[#2b5239]', 'bg-[#4f3b69]', 'bg-[#6b3928]',
+  'bg-[#28486e]', 'bg-[#5c364c]', 'bg-[#365651]', 'bg-[#4c4c26]',
+];
+
 export function Avatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
   const initials = name.split(/[ .]+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   const box = size === 'sm' ? 'size-7 text-[11px]' : size === 'lg' ? 'size-14 text-lg' : 'size-9 text-xs';
+  const tone = AVATAR_TONES[Math.abs(hue) % AVATAR_TONES.length];
   return (
-    <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full font-bold text-white ${box}`}
-      style={{ background: `hsl(${hue} 55% 28%)` }}>{initials}</span>
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-full font-bold text-white ${box} ${tone}`}>{initials}</span>
   );
 }
 
