@@ -49,7 +49,7 @@ However, the audit uncovered **2 functional/security bugs in `auth.ts`**, **seve
 - **`bash scripts/setup.sh`:** Succeeded; generated `.env` and `certs/` (`ca.*`, `web.*`, `api.*`, `proxy.*`, `db.*`, `client.*`, `client.p12`, `p12.pass`).
 - **Dependency installs:** `backend/` (498 packages), `frontend/` (90 packages), `tests/` (2 packages) installed cleanly.
 - **Backend unit tests (`backend/test/security.spec.ts`):**
-  - Initial `cd backend && npm test` **failed** with `TS2305: Module '"@prisma/client"' has no exported member 'Role'` because `npx prisma generate` had not been run (and is missing from `backend/package.json` `postinstall`/`test` scripts and `README.md:61`).
+  - *Baseline before Stage 1.6:* `cd backend && npm test` failed on a fresh checkout without `npx prisma generate`. **Resolved (Stage 1.6):** Added `"pretest": "prisma generate"` in `backend/package.json:8` and updated `README.md:61` (`audit-tmp/test_stage1_6_readme.mjs`).
   - After `npx prisma generate`, Jest ran **18/18 passed** (1 suite).
 - **`npm audit` results:**
   - `backend/` (`npm audit`): **19 moderate** vulnerabilities in `glob <=14.0.5` via `jest` / `ts-jest` devDependencies.
@@ -108,7 +108,7 @@ However, the audit uncovered **2 functional/security bugs in `auth.ts`**, **seve
 6. **Defect — `web` container runs as `root` (`frontend/Dockerfile:10-11`, `docker-compose.yml:144-165`):** `api` (`uid=1000`, `read_only: true`, `cap_drop: [ALL]`) and `worker` (`uid=999`, `cap_drop: [ALL]`) are hardened, whereas `web` runs as `uid=0` without `cap_drop` or `read_only`.
 7. **Defect — Docker Desktop NAT collapses all client IPs (`deploy/proxy_api.inc:15`, `backend/src/main.ts:72`):** Behind Docker Desktop on Windows, `$remote_addr` is `172.20.0.1` for every host user, making `login:172.20.0.1` and `api:172.20.0.1` global across all users.
 8. **Resolved (Stage 1.5) — WebAuthn & report query Zod validation (`backend/src/auth.ts:464-489`, `backend/src/stock.ts:240-243`):** `passkey/register`, `passkey/verify`, and `GET /api/reports/stock.csv` `kind` query parameter now validate with strict Zod `parse()`, rejecting malformed payloads and invalid `kind` values with `400` (`audit-tmp/test_stage1_5_validation.mjs`).
-9. **Defect — `README.md:61` test command & missing `.git`:** `npm test` fails on a fresh checkout until `npx prisma generate` runs; `.git` is absent from this directory, breaking `tests/ops.sh` (`git ls-files`, `gitleaks git`) and contradicting claims of local git commit history.
+9. **Partially Resolved (Stage 0 & 1.6) — Git initialized & `README.md:61` fixed:** Local `.git` initialized (`main` + `hardening` branch); `README.md:61` now documents `npx prisma generate` before `npm test` and `backend/package.json` adds `"pretest": "prisma generate"` (`audit-tmp/test_stage1_6_readme.mjs`). Remote CI execution and `tests/ops.sh` still pending Stages 2.5/6.3/7.5.
 10. **Operational caveat — Single Auditor lock-in (`backend/src/admin.ts:49-52`, `backend/src/policy.ts:44-45`):** Only one `AUDITOR` is seeded; since Admins cannot disable Auditors or approve privileged changes, losing the sole Auditor blocks privileged role changes.
 11. **Minor code notes:** Unused `Part.archived` field (`backend/prisma/schema.prisma:147`), unused `process.env.CAPTCHA` in config fingerprint (`backend/src/main.ts:37`), and `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without requiring `X-CSRF-Token` (`backend/src/http.ts:126-128`).
 
@@ -198,7 +198,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 12. **`5.3-2` marked `Documented`:** `.git` is missing in this workspace copy, contradicting `GuardedParts - Project Report.docx` (`"Everything is committed under the name robel roba"`).
 13. **`6.2-3` marked `Tested`:** Only `api` is redundant; `db`, `web`, `worker`, `offsite` are single points of failure.
 14. **`6.3-2` marked `Tested`:** Built-in demo simulation only; no real staff campaign has run.
-15. **`README.md:61`:** `cd backend && npm install && npm test` fails out-of-the-box without `npx prisma generate`.
+15. **`README.md:61` (Resolved Stage 1.6):** Updated to include `npx prisma generate` before `npm test`, backed by `pretest` in `backend/package.json`.
 
 ---
 
@@ -268,7 +268,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 | 4.5-2 | Apply rate limiting and input size limits on APIs. | Implemented | `deploy/nginx.conf:2-3,34`, `backend/src/main.ts:73`, `backend/src/http.ts:42-67,125`, Phase 2 `413` & `429` verified | See `1.3-6` for Docker Desktop NAT IP caveat | — |
 | 4.5-3 | Use mutual TLS (mTLS) for service-to-service communication where appropriate. | Implemented | `deploy/proxy_api.inc:8-13`, `backend/src/main.ts:66-69`, `deploy/pg_hba.conf:2-3`, Phase 2 `web->api` & `worker->db` cert enforcement verified | `offsite` S3 uses HTTP (tracked in `3-2`) | — |
 | 4.5-4 | Document and restrict exposed endpoints. | Implemented | `docs/api.md` matches all 56 mapped routes; `docker compose ps` exposes only `web` (8443/8080) & `mail` (8025) on `127.0.0.1` | None | — |
-| 5.1-1 | Follow secure coding standards (e.g., OWASP ASVS, OWASP Top 10). | Implemented | `docs/secure-development.md:3-20`, `backend/test/security.spec.ts` (18/18 passed after `prisma generate`) | `README.md:61` omits `npx prisma generate` | Add `pretest` script `prisma generate` to `backend/package.json` (`S`) |
+| 5.1-1 | Follow secure coding standards (e.g., OWASP ASVS, OWASP Top 10). | Implemented | `docs/secure-development.md:3-20`, `backend/test/security.spec.ts` (19/19 passed), `README.md:61` & `backend/package.json` `pretest`, `audit-tmp/test_stage1_6_readme.mjs` | None | — |
 | 5.1-2 | Conduct peer code reviews with a security focus. | Partial | `.github/pull_request_template.md`, `docs/code-review.md:1-28` | Human peer review table explicitly blank (`"Not done yet"`) | Have human peer review `backend/src` and sign `docs/code-review.md` (`S`) |
 | 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Partial | `backend/src/crypto.ts:4-8`, `main.ts:62-64`, `scripts/setup.sh`, zero hardcoded secrets in `src/` | `.git` missing from this workspace copy so git-history Gitleaks claim cannot be verified here | Re-initialize/verify `.git` repo and run Gitleaks (`S`) |
 | 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Partial | `tests/ops.sh:29,60-64`, `docs/test-results/zap-report.html` & `ops.tsv` | ZAP is passive-only (flags Medium inline-styles CSP & CORP omitted in `pentest-report.md`); `ops.sh` Semgrep fails without `.git` | Fix `ops.sh` non-git fallback & run active ZAP scan (`M`) |
@@ -300,7 +300,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 2. **High / High Grade Risk — `3-3` & `3-2` (`docker-compose.yml:103,124`):** Offsite backup runs on the same host over plaintext HTTP. **(Fix: S–M)**
 3. **High / High Grade Risk — `1.2-3` (`backend/src/auth.ts:73-80`, `scripts/setup.sh:50-51`):** Default CAPTCHA is browser-solved PoW without human verification; also blocks automated `1.2-2` verification without solving PoW. **(Fix: S)**
 4. **High / High Grade Risk — `5.1-2`, `5.2-4`, `6.1-3`:** Pre-existing open governance gaps—human peer review blank (`docs/code-review.md`), CI workflow never run on GitHub (`.github/workflows/ci.yml`), and IR contacts incomplete (`docs/incident-response.md`). **(Fix: S)**
-5. **Medium / Medium Grade Risk — `5.1-3`, `5.2-1`, `5.3-2`, `8-5`:** `.git` missing from this workspace copy (breaks `tests/ops.sh` Semgrep/Gitleaks and leaves git-based change records unproven), plus `README.md:61` `npm test` fails without `prisma generate`. **(Fix: S)**
+5. **Medium / Medium Grade Risk — `5.1-3`, `5.2-1`, `5.3-2`, `8-5`:** `.git` initialized locally in Stage 0, remote push/CI and `tests/ops.sh` Semgrep/Gitleaks verification remain pending Stages 2.5/7.5. **(Fix: S)**
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium / Medium Grade Risk — `3-7` (`backend/src/backup-store.ts:43-53` vs `docs/backup-and-recovery.md:69`):** Missing S3 lifecycle configuration on `guardedparts-offsite` despite docs claiming lifecycle removal. **(Fix: S)**
 8. **Medium / Low-Medium Grade Risk — `1.4-6`, Web container non-root:** `frontend/Dockerfile` Nginx running as `root`, and `refresh` relying on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**

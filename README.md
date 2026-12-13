@@ -58,7 +58,7 @@ Keep an offline copy of `.env` and `certs/`. Without `BACKUP_KEY` the backups ca
 ## Test
 
 ```bash
-cd backend && npm install && npm test          # unit tests
+cd backend && npm install && npx prisma generate && npm test          # unit tests
 cd .. && bash scripts/setup.sh .env.staging 9443 9080 9025
 docker compose -p guardedparts-staging --env-file .env.staging up -d --build
 NODE_EXTRA_CA_CERTS=certs/ca.crt node tests/e2e.mjs   # staging only, takes several minutes

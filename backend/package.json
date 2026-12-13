@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
+    "pretest": "prisma generate",
     "test": "jest"
   },
   "jest": {
