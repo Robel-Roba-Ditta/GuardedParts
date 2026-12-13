@@ -1,11 +1,11 @@
 import 'reflect-metadata';
 import type { BackupRun } from '@prisma/client';
 import { randomBytes } from 'node:crypto';
-import { copyFile, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DIR, Entry, backupKey, ensureBucket, read, rebuild, run, store } from './backup-store';
-import { Audit, Db, Mailer } from './core';
+import { Audit, Db, Mailer, pushToLoki } from './core';
 import { encrypt, sha256 } from './crypto';
 
 const db = new Db();
@@ -170,6 +170,31 @@ async function checkEscalations() {
   }
 }
 
+async function shipAuditToLoki() {
+  const lokiUrl = process.env.LOKI_URL?.trim();
+  if (!lokiUrl) return;
+  const cursorFile = process.env.LOKI_CURSOR_FILE?.trim() || '/loki-state/audit.cursor';
+  let cursor = Number(await readFile(cursorFile, 'utf8').catch(() => '0')) || 0;
+  for (let batch = 0; batch < 40; batch++) {
+    const rows = await db.auditLog.findMany({ where: { id: { gt: cursor } }, orderBy: { id: 'asc' }, take: 200 });
+    if (!rows.length) break;
+    await pushToLoki(
+      lokiUrl,
+      'guardedparts-audit',
+      'audit-db',
+      rows.map((r) => ({
+        at: r.at,
+        labels: { category: r.category, result: r.result },
+        payload: { id: r.id, at: r.at.toISOString(), category: r.category, action: r.action, result: r.result, username: r.username, ip: r.ip, hash: r.hash },
+      })),
+    );
+    cursor = rows[rows.length - 1].id;
+    await mkdir(dirname(cursorFile), { recursive: true });
+    await writeFile(cursorFile, String(cursor));
+    if (rows.length < 200) break;
+  }
+}
+
 async function main() {
   backupKey();
   await db.$connect();
@@ -184,6 +209,7 @@ async function main() {
         await housekeeping();
       }
       await checkEscalations();
+      await shipAuditToLoki().catch((e) => console.error('Loki ship failed:', (e as Error).message));
       await processQueue();
     } catch (e) {
       console.error(e);

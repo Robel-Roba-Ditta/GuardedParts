@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **65 Tested**, **10 Documented**, **9 Partial**, **1 Not verifiable**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **66 Tested**, **10 Documented**, **8 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -87,7 +87,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 2.4-1 | Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation. | All API replicas and the worker write to one central PostgreSQL `AuditLog` table with search and dashboard. **Still open:** Not yet shipped to an independent log store / SIEM separate from the application database | API replicas and worker write centrally to `AuditLog` (`phase2_app_checks.mjs`); external SIEM aggregation pending Stage 6.4 | Partial |
+| 2.4-1 | Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation. | Separate centralized observability stack (`loki` 3.4.2 + `alloy` v1.7.5 + `grafana` 11.5.2 on internal `lognet`): worker ships append-only `AuditLog` entries via cursor (`AuditLog` hash chain remains DB source of truth), `api` streams inline/error events, and `web` forwards Nginx syslog via Alloy into Loki (365-day retention), visualized in a 9-panel dashboard with 2 Grafana alert rules and anonymous access disabled | Centralized ingestion across all 3 streams (<55s), 9 dashboard panels, 2 provisioned alert rules & anonymous `401`/`302` refusal verified (`test_stage6_4_centralized_logging.mjs`); `toLokiPayload`/`pushToLoki` unit-tested (`security.spec.ts`) | Tested |
 | 2.4-2 | Define log retention policies in line with legal and operational requirements. | 365-day retention purge that keeps the chain verifiable (worker.ts) | logs past the retention period are purged and the remaining chain still verifies | Tested |
 | 2.4-3 | Monitor dashboards for security-relevant trends. | Alerts screen with 14-day trend table | security dashboard reports daily failures, denials and changes; auditor sees the log, integrity check, alerts and trend dashboard | Tested |
 

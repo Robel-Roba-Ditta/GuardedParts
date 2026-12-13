@@ -88,6 +88,8 @@ services:
       ALERT_WEBHOOK_CHAT_ID: ${ALERT_WEBHOOK_CHAT_ID:-}
       ALERT_WEBHOOK_MIN_SEVERITY: ${ALERT_WEBHOOK_MIN_SEVERITY:-medium}
       ALERT_ESCALATION_EMAIL: ${ALERT_ESCALATION_EMAIL:-}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+      LOKI_SHIP_INLINE: "true"
       UPLOAD_DIR: /data
       TLS_DIR: /app/certs
     volumes:
@@ -98,7 +100,7 @@ services:
       - ./certs/api.key:/app/certs/api.key:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
-    networks: [data, front, mailnet]
+    networks: [data, front, mailnet, lognet]
 
   worker:
     <<: *hardening
@@ -149,9 +151,12 @@ services:
       ALERT_ESCALATION_EMAIL: ${ALERT_ESCALATION_EMAIL:-}
       ALERT_ESCALATE_MINUTES: ${ALERT_ESCALATE_MINUTES:-30}
       ALERT_ESCALATE_CRITICAL_MINUTES: ${ALERT_ESCALATE_CRITICAL_MINUTES:-15}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+      LOKI_CURSOR_FILE: /loki-state/audit.cursor
     command: ["sh", "-c", "install -m 600 /app/certs/client.key /tmp/client.key && exec node dist/worker.js"]
     volumes:
       - backups:/backups
+      - logcursor:/loki-state
       # read only; nocopy leaves the ownership of the volume to the api image
       - { type: volume, source: uploads, target: /uploads, read_only: true, volume: { nocopy: true } }
       - ./certs/ca.crt:/app/certs/ca.crt:ro
@@ -161,7 +166,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       offsite: { condition: service_started }
-    networks: [data, offsitenet, mailnet, egress]
+    networks: [data, offsitenet, mailnet, egress, lognet]
 
   # stand-in for the offsite, immutable copy (S3 object lock)
   offsite:
@@ -224,15 +229,89 @@ services:
       - ./certs/web.key:/certs/web.key:ro
       - ./certs/proxy.crt:/certs/proxy.crt:ro
       - ./certs/proxy.key:/certs/proxy.key:ro
-    depends_on: [api]
-    networks: [front]
+    depends_on: [api, alloy]
+    networks: [front, lognet]
+
+  loki:
+    <<: *hardening
+    image: grafana/loki@sha256:58a6c186ce78ba04d58bfe2a927eff296ba733a430df09645d56cdc158f3ba08
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=10001,gid=10001,mode=0755
+    deploy:
+      resources:
+        limits: { memory: 512M }
+    command: ["-config.file=/etc/loki/loki-config.yml"]
+    volumes:
+      - lokidata:/loki
+      - ./deploy/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready | grep -q ready"]
+      interval: 5s
+      retries: 24
+      start_period: 10s
+    networks: [lognet]
+
+  alloy:
+    <<: *hardening
+    image: grafana/alloy@sha256:b92703c13c32c20d629ffd89f40287ed385c12a335a7c9f31c720a5f912f9d6f
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=65534,gid=65534,mode=0755
+      - /var/lib/alloy:uid=65534,gid=65534,mode=0755
+    deploy:
+      resources:
+        limits: { memory: 256M }
+    command: ["run", "--storage.path=/var/lib/alloy", "--server.http.enable-pprof=false", "--server.http.disable-support-bundle", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./deploy/alloy/config.alloy:/etc/alloy/config.alloy:ro
+    depends_on:
+      loki: { condition: service_started }
+    networks: [lognet]
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana@sha256:8b37a2f028f164ce7b9889e1765b9d6ee23fec80f871d156fbf436d6198d32b7
+    user: "472:472"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=472,gid=472,mode=0755
+    deploy:
+      resources:
+        limits: { memory: 512M }
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run scripts/setup.sh}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_HTTP_ADDR: 0.0.0.0
+      GF_PATHS_LOGS: /tmp/grafana-log
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      loki: { condition: service_started }
+    networks: [lognet, logui]
 
 networks:
   data: { internal: true }
   offsitenet: { internal: true }
   mailnet: { internal: true }
+  lognet: { internal: true }
   mailui: {}
+  logui: {}
   front: {}
   egress: {}
 
-volumes: { dbdata: {}, uploads: {}, backups: {}, offsite: {} }
+volumes: { dbdata: {}, uploads: {}, backups: {}, offsite: {}, lokidata: {}, grafanadata: {}, logcursor: {} }

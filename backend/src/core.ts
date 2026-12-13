@@ -60,6 +60,42 @@ export async function postAlertWebhook(
   if (!res.ok) throw new Error(`Webhook HTTP ${res.status}`);
 }
 
+export interface LokiLogEntry {
+  at: Date;
+  labels?: Record<string, string>;
+  payload: Record<string, unknown>;
+}
+
+/** Formats log entries into a Loki HTTP push payload grouped by label set with ascending nanosecond timestamps. */
+export function toLokiPayload(job: string, service: string, entries: LokiLogEntry[]) {
+  const groups = new Map<string, { stream: Record<string, string>; values: Array<[string, string]> }>();
+  const sorted = [...entries].sort((a, b) => a.at.getTime() - b.at.getTime());
+  for (const e of sorted) {
+    const stream: Record<string, string> = { job, service, ...(e.labels ?? {}) };
+    const keyStr = JSON.stringify(Object.entries(stream).sort(([a], [b]) => a.localeCompare(b)));
+    let g = groups.get(keyStr);
+    if (!g) {
+      g = { stream, values: [] };
+      groups.set(keyStr, g);
+    }
+    const ns = (BigInt(e.at.getTime()) * 1_000_000n).toString();
+    g.values.push([ns, JSON.stringify(e.payload)]);
+  }
+  return { streams: [...groups.values()] };
+}
+
+/** Non-blocking best-effort push to the internal Loki log aggregation endpoint. */
+export async function pushToLoki(lokiUrl: string | undefined, job: string, service: string, entries: LokiLogEntry[]) {
+  if (!lokiUrl?.trim() || !entries.length) return;
+  const res = await fetch(lokiUrl.trim(), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(toLokiPayload(job, service, entries)),
+    signal: AbortSignal.timeout(3000),
+  });
+  if (!res.ok) throw new Error(`Loki push HTTP ${res.status}`);
+}
+
 @Injectable()
 export class Db extends PrismaClient implements OnModuleInit {
   async onModuleInit() {
@@ -124,6 +160,13 @@ export class Audit {
       const prevHash = last?.hash ?? anchor?.hash ?? '';
       await tx.auditLog.create({ data: { ...row, prevHash, hash: chainHash(prevHash, auditFields(row)) } });
     });
+    if (process.env.LOKI_URL && process.env.LOKI_SHIP_INLINE === 'true') {
+      void pushToLoki(process.env.LOKI_URL, 'guardedparts-api', process.env.LOKI_SERVICE || 'api', [{
+        at: row.at,
+        labels: { category: row.category, result: row.result },
+        payload: { at: row.at.toISOString(), category: row.category, action: row.action, result: row.result, username: row.username, ip: row.ip },
+      }]).catch((err) => this.log.debug?.(`Loki inline push skipped: ${(err as Error).message}`));
+    }
   }
 
   /** Raises an alert and routes notifications by severity. The same open alert is not repeated within an hour. */

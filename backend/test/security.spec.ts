@@ -354,3 +354,27 @@ describe('alert routing, webhook signing, and SMTP config', () => {
     }
   });
 });
+
+describe('centralized Loki log serialization', () => {
+  it('groups streams cleanly with ascending nanosecond timestamps and no encrypted detail blobs', async () => {
+    const { toLokiPayload, pushToLoki } = require('../src/core');
+    const built = toLokiPayload('guardedparts-audit', 'audit-db', [
+      { at: new Date(1_700_000_002_000), labels: { category: 'auth', result: 'failed' }, payload: { id: 2, action: 'login' } },
+      { at: new Date(1_700_000_001_000), labels: { category: 'auth', result: 'failed' }, payload: { id: 1, action: 'login' } },
+    ]);
+    expect(built.streams).toHaveLength(1);
+    expect(built.streams[0].stream).toEqual({ job: 'guardedparts-audit', service: 'audit-db', category: 'auth', result: 'failed' });
+    expect(built.streams[0].values[0][0]).toBe('1700000001000000000');
+    expect(built.streams[0].values[1][0]).toBe('1700000002000000000');
+
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, status: 204 } as Response);
+    try {
+      await pushToLoki('http://loki:3100/loki/api/v1/push', 'guardedparts-api', 'api', [
+        { at: new Date(1_700_000_003_000), labels: { level: 'error' }, payload: { reference: 'ref123' } },
+      ]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+});

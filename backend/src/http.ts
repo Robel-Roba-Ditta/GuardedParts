@@ -7,7 +7,7 @@ import type { Session, User } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { randomToken, sha256 } from './crypto';
-import { Audit, Db } from './core';
+import { Audit, Db, pushToLoki } from './core';
 import { Permission, can } from './policy';
 
 export type Req = Request & { user: User; session: Session };
@@ -232,6 +232,11 @@ export class ErrorFilter implements ExceptionFilter {
     }
     const reference = randomToken(6);
     this.log.error(`${reference} ${(err as Error).stack ?? err}`);
+    void pushToLoki(process.env.LOKI_URL, 'guardedparts-api', 'api', [{
+      at: new Date(),
+      labels: { category: 'system', result: 'failed', level: 'error' },
+      payload: { at: new Date().toISOString(), action: 'service.failure', reference, method: req.method, path: req.path, message: String((err as Error).message) },
+    }]).catch(() => undefined);
     void this.audit.record({
       category: 'system', action: 'service.failure', result: 'failed',
       username: req.user?.username, detail: { reference, message: String((err as Error).message) },

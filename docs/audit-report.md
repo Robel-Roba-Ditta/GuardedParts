@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 71 | 83.5% |
-| **Partial** | 13 | 15.3% |
+| **Implemented** | 72 | 84.7% |
+| **Partial** | 12 | 14.1% |
 | **Not verifiable** | 1 | 1.2% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -27,7 +27,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
 - **1.2-3 (CAPTCHA):** *Confirmed Partial (Hardened Stage 4.4).* Strict server-side reCAPTCHA v3 check (`success`, `action`, configurable `RECAPTCHA_MIN_SCORE`, fail closed) is verified via Jest (`security.spec.ts`), and the PoW fallback is hardened with a hidden `website` honeypot, `minSubmitMs` timing guard (`2000ms`), per-IP + per-email limits, and UI disclosure (`audit-tmp/test_stage4_4_captcha_hardening.mjs`). **REQUIRES HUMAN ACTION:** Default `.env` leaves `RECAPTCHA_*` blank (PoW does not verify human presence), and live CAPTCHA execution was skipped under audit policy; configure real reCAPTCHA v3 keys from `google.com/recaptcha/admin`.
 - **1.2-5 (Biometric authentication):** *Resolved for WebAuthn protocol (Stage 5.2).* End-to-end passkey enrollment, password + passkey second-factor login (`method:"passkey"`), graceful fallback to TOTP when WebAuthn fails, and step-up passkey removal via UI (`DELETE /api/account/passkeys/:id`) were verified in Chrome using a CDP virtual platform authenticator (`audit-tmp/test_stage5_2_webauthn.mjs`). Hardware Windows Hello / FIDO2 on an end-user device additionally requires trusting `certs/ca.crt` (`README.md:21`).
 - **1.3-1 (Breached password check):** *Resolved (Stage 4.1).* Bundled compressed offline top-100k breached-password dataset (`backend/src/data/breached-top100k.txt.gz`, 101,393 entries) enforced before/during fallback, plus configurable `HIBP_FAIL_MODE` (`fallback` default logs warning + enforces local list; `closed` returns `503` when HIBP is unreachable). Verified in Jest (`security.spec.ts`) and on an offline internal Docker network (`audit-tmp/test_stage4_1_hibp_offline.mjs`).
-- **2.4-1 (Centralized logging / SIEM):** *Confirmed Partial.* All API replicas and worker write to the central `AuditLog` PostgreSQL table (`backend/src/core.ts:53-73`), rather than an independent external SIEM.
+- **2.4-1 (Centralized logging / SIEM):** *Resolved (Stage 6.4).* Grafana Loki (`3.4.2`) + Alloy (`v1.7.5`) + Grafana (`11.5.2`) run on an internal `lognet` receiving PostgreSQL `AuditLog` entries via cursor shipper (`worker.ts`), inline API/error logs (`core.ts`, `http.ts`), and Nginx syslog (`nginx.conf`), with a provisioned 9-panel security dashboard, 2 Grafana alert rules, 365-day compaction retention, and anonymous access disabled (`audit-tmp/test_stage6_4_centralized_logging.mjs`). The PostgreSQL HMAC-chained `AuditLog` remains the source of truth.
 - **3-2 (Backup encryption in transit):** *Resolved (Stage 6.1).* `offsite` SeaweedFS S3 now serves HTTPS-only on port 9000 with CA-signed `certs/offsite.crt`, `worker` verifies `certs/ca.crt` (`NODE_EXTRA_CA_CERTS`), `backup-store.ts` rejects plain `http://` endpoints, and `audit-tmp/test_stage6_1_offsite_tls.mjs` verified `TLSv1.3` backup/restore and plain HTTP refusal.
 - **3-3 (3-2-1 offsite & immutable backup):** *Confirmed Partial (Configurable for remote B2/R2/S3).* SeaweedFS `COMPLIANCE` Object Lock blocks deletion and `OFFSITE_*` env vars support remote Object-Locked S3 buckets, **but** the default `offsite` container still runs on the same host (REQUIRES HUMAN ACTION for remote bucket provisioning).
 - **3-7 (Secure media disposal):** *Resolved (Stage 2.3).* Local expired backups are overwritten with random bytes and deleted (`backend/src/worker.ts:119-135`), and `ensureBucket()` (`backend/src/backup-store.ts`) now enforces an S3 lifecycle expiration rule (`Expiration.Days = max(31, BACKUP_KEEP_DAYS)`) verified live via `GetBucketLifecycleConfigurationCommand` (`audit-tmp/test_stage2_3_s3_lifecycle.mjs`). Physical hardware destruction remains an operational procedure when hardware media exists (`docs/backup-and-recovery.md:69-72`).
@@ -244,7 +244,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 | 2.3-1 | Encrypt stored logs to protect sensitive information. | Implemented | `backend/src/core.ts:65`, Phase 2 DB query confirmed AES-256-GCM base64 ciphertext in `AuditLog.detail` | None | — |
 | 2.3-2 | Implement tamper-evident logging (append-only, hashing, or WORM). | Implemented | `backend/src/core.ts:67-72`, `migration.sql:297-312`, `deploy/grants.sql:7-9`, `worker.ts:25-32`, Phase 2 `tampertest` & `/api/logs/verify` | `HMAC_KEY` in `api` container means host/API root compromise can forge chains between hourly offsite pins | Ship logs to external append-only sink (`L`) |
 | 2.3-3 | Restrict log access to authorized personnel only. | Implemented | `backend/src/policy.ts:21`, `backend/src/admin.ts:160,178`, Phase 2 `403` for non-Auditors | None | — |
-| 2.4-1 | Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation. | Partial | `backend/src/core.ts:53-73`, Phase 2 all instances & worker write `AuditLog` | Stored in app PostgreSQL DB rather than an external/dedicated SIEM | Forward structured logs to external SIEM (e.g., Wazuh/ELK) (`M`) |
+| 2.4-1 | Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation. | Implemented | `docker-compose.yml` (`loki`, `alloy`, `grafana`), `deploy/loki/loki-config.yml`, `deploy/alloy/config.alloy`, `deploy/grafana/provisioning/*`, `backend/src/core.ts`, `worker.ts`, `backend/test/security.spec.ts` (27 tests), `audit-tmp/test_stage6_4_centralized_logging.mjs` | Local host hosts Loki/Grafana volumes; send to external SIEM cluster in distributed prod | — |
 | 2.4-2 | Define log retention policies in line with legal and operational requirements. | Implemented | `backend/src/worker.ts:17,141-149`, `docs/data-classification.md:26`, `LOG_RETENTION_DAYS=365` verified in `worker` | None | — |
 | 2.4-3 | Monitor dashboards for security-relevant trends. | Implemented | `backend/src/admin.ts:228-238`, `frontend/src/pages/security.tsx:227-271`, `phase1-dashboard-auditor.png` | None | — |
 | 2.5-1 | Implement alerting for critical events and anomalies. | Implemented | `backend/src/core.ts:76-84`, `auth.ts`, `admin.ts`, `http.ts`, `stock.ts`, `worker.ts`, Phase 2 live DB `Alert` rows for 5 alert types | None | — |
@@ -307,7 +307,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium Grade Risk — (Resolved Stage 2.3) `3-7`:** Offsite S3 lifecycle expiration rule now configured in `backend/src/backup-store.ts` and verified live.
 8. **Medium / Low-Medium Grade Risk — `1.4-6`:** `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**
-9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `2.4-1`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit default without external SMTP creds, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
+9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit default without external SMTP creds, host FDE assumption for stock tables, single DB/host, author pentest, and operational cadence over time.
 
 ---
 
@@ -315,5 +315,6 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 
 - **Running right now:**
   - Application: `https://localhost:8443` (`guardedparts-web-1` -> `api-1`, `api-2`, `db`, `worker`, `offsite`)
+  - Centralized logging dashboard (Grafana): `http://localhost:3000` (`guardedparts-grafana-1`, admin password in `.env`)
   - Mailpit mailbox: `http://localhost:8025` (`guardedparts-mail-1`)
 - **To stop the stack:** `docker compose down` (add `-v` only if you want to remove volumes/data).

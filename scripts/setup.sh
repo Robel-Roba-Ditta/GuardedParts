@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Generates local certificates and random secrets. Usage: scripts/setup.sh [env-file] [https-port] [http-port] [mail-port]
+# Generates local certificates and random secrets. Usage: scripts/setup.sh [env-file] [https-port] [http-port] [mail-port] [grafana-port]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ENV_FILE=${1:-.env}; HTTPS=${2:-8443}; HTTP=${3:-8080}; MAIL=${4:-8025}
+if [ "$ENV_FILE" = ".env" ]; then GRAFANA=${5:-3000}; else GRAFANA=${5:-3300}; fi
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 b64() { openssl rand -base64 32 | tr -d '\r\n'; }
 pw() { openssl rand -hex 24 | tr -d '\r\n'; }
@@ -54,6 +55,13 @@ ALERT_ESCALATION_EMAIL=
 ALERT_ESCALATE_MINUTES=30
 ALERT_ESCALATE_CRITICAL_MINUTES=15
 EXTRA
+  grep -q '^GRAFANA_PORT=' "$ENV_FILE" || {
+    echo "GRAFANA_PORT=$GRAFANA" >> "$ENV_FILE"
+    echo "GRAFANA_ADMIN_USER=admin" >> "$ENV_FILE"
+    echo "GRAFANA_ADMIN_PASSWORD=$(pw)" >> "$ENV_FILE"
+    echo "LOKI_URL=http://loki:3100/loki/api/v1/push" >> "$ENV_FILE"
+    echo "Added Grafana/Loki settings to $ENV_FILE."
+  }
   echo "$ENV_FILE exists; keeping it."; exit 0
 fi
 # Optional reCAPTCHA v3 keys (recommended for production: fallback PoW does not prove human presence).
@@ -113,5 +121,10 @@ ALERT_WEBHOOK_MIN_SEVERITY=medium
 ALERT_ESCALATION_EMAIL=
 ALERT_ESCALATE_MINUTES=30
 ALERT_ESCALATE_CRITICAL_MINUTES=15
+# Centralized logging and monitoring (Grafana Loki + Grafana)
+GRAFANA_PORT=$GRAFANA
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=$(pw)
+LOKI_URL=http://loki:3100/loki/api/v1/push
 ENV
 echo "Wrote $ENV_FILE and certs/. Demo passwords are SEED_PASSWORD and SEED_AUDITOR2_PASSWORD in $ENV_FILE."

@@ -17,6 +17,7 @@ docker compose up -d --build
 |---|---|
 | Application | https://localhost:8443 |
 | Test mailbox (verification, reset and alert emails) | http://localhost:8025 |
+| Centralized security dashboard (Grafana + Loki, admin creds in `.env`) | http://localhost:3000 |
 
 The certificate is signed by a local authority, so the browser warns. Either continue past the warning, or import `certs/ca.crt` into "Trusted Root Certification Authorities" (needed for fingerprint or face sign-in).
 
@@ -57,6 +58,7 @@ design/     early clickable mockup
 | `OFFSITE_ENDPOINT`, `OFFSITE_BUCKET`, `OFFSITE_REGION`, `OFFSITE_CA_FILE`, `OFFSITE_FORCE_PATH_STYLE`, `OFFSITE_KEY`, `OFFSITE_SECRET` | HTTPS S3 offsite backup store (default: local SeaweedFS at `https://offsite:9000` with `certs/ca.crt`). For real 3-2-1 backups, point at Backblaze B2 / Cloudflare R2 / AWS S3 with Object Lock enabled (`OFFSITE_CA_FILE=` clears custom CA for public CAs) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_REQUIRE_TLS`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Mail server settings (defaults to internal Mailpit `mail:1025`; configure SMTPS/STARTTLS + credentials for real email alerts & tokens) |
 | `ALERT_WEBHOOK_URL`, `ALERT_ESCALATION_WEBHOOK_URL`, `ALERT_WEBHOOK_SECRET`, `ALERT_WEBHOOK_CHAT_ID`, `ALERT_WEBHOOK_MIN_SEVERITY`, `ALERT_ESCALATION_EMAIL`, `ALERT_ESCALATE_MINUTES`, `ALERT_ESCALATE_CRITICAL_MINUTES` | Severity-based alert webhooks (JSON/Slack/Discord/Telegram with optional HMAC `X-GuardedParts-Signature`) and unacknowledged escalation timers (`30` / `15` min defaults) |
+| `GRAFANA_PORT`, `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, `LOKI_URL` | Centralized log aggregation (Loki + Alloy + Grafana UI on `http://localhost:3000`, anonymous access disabled) |
 
 Keep an offline copy of `.env` and `certs/`. Without `BACKUP_KEY` the backups cannot be read.
 

@@ -31,7 +31,7 @@ ENV NODE_ENV=production PATH=/usr/lib/postgresql/17/bin:/usr/local/sbin:/usr/loc
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=pruned /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-RUN mkdir /backups && chown postgres /backups && chmod 700 /backups
+RUN mkdir /backups /loki-state && chown postgres /backups /loki-state && chmod 700 /backups /loki-state
 USER postgres
 ENTRYPOINT []
 CMD ["node", "dist/worker.js"]
