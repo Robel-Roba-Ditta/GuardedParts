@@ -1,0 +1,13 @@
+{
+  "name": "guardedparts-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e2e": "cd .. && node tests/e2e.mjs",
+    "ui": "cd .. && node tests/ui.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.65.2"
+  }
+}

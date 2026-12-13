@@ -1,0 +1,62 @@
+name: security-pipeline
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Backend build, unit tests, dependency scan
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma generate
+          npm run build
+          npm test
+          npm audit --omit=dev --audit-level=high
+      - name: Frontend build, dependency scan
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npm audit --omit=dev --audit-level=high
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: SAST (Semgrep)
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/default --config p/owasp-top-ten --error --severity ERROR /src
+      - name: Secret scan (Gitleaks)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --redact
+
+  staging-and-dast:
+    needs: [build-and-test, static-analysis]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Start staging
+        run: |
+          bash scripts/setup.sh .env.staging 9443 9080 9025
+          chmod 644 certs/*.key certs/client.p12
+          docker compose -p guardedparts-staging --env-file .env.staging up -d --build
+      - name: End-to-end security tests
+        run: NODE_EXTRA_CA_CERTS=certs/ca.crt node tests/e2e.mjs
+      - name: DAST (OWASP ZAP baseline)
+        run: docker run --rm --network host ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://localhost:9443 -I

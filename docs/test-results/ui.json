@@ -1,0 +1,71 @@
+{
+ "ranAt": "2026-12-08T20:38:38.130Z",
+ "target": "guardedparts-staging",
+ "results": [
+  {
+   "ids": [
+    "1.3-1"
+   ],
+   "name": "registration form shows live password guidance and the four fields only",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.5-3"
+   ],
+   "name": "authenticator enrolment through the browser with backup codes",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.1-3"
+   ],
+   "name": "script in a part name is shown as text and never runs",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.2-5"
+   ],
+   "name": "fingerprint sign-in can be added and used, with the authenticator app as fallback",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.4-3",
+    "2.3-3"
+   ],
+   "name": "auditor sees the log, integrity check, alerts and trend dashboard",
+   "ok": true
+  },
+  {
+   "ids": [
+    "6.3-1"
+   ],
+   "name": "every user can open the awareness guidance",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-2"
+   ],
+   "name": "administrator interface has users and backups but no stock or logs",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.3-1"
+   ],
+   "name": "no Content-Security-Policy violations or script errors on any screen",
+   "ok": true
+  },
+  {
+   "ids": [
+    "ui-accessibility"
+   ],
+   "name": "no WCAG 2 A/AA violations found by axe on the screens visited",
+   "ok": true
+  }
+ ],
+ "violations": []
+}

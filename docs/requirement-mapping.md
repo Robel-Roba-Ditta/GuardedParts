@@ -1,0 +1,208 @@
+# GuardedParts requirement mapping
+
+85 requirements from the course specification (it has no section 7): **70 Tested**, **11 Documented**, **4 Partial**, **0 FAILED**.
+
+- **Tested:** automated checks against the running system passed.
+- **Documented:** met by a written policy, plan or procedure.
+- **Partial:** built or written, but part of the requirement is still open, as stated.
+- **FAILED:** a check did not pass.
+
+## 1.1 Role-Based Access Control (RBAC)
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 1.1-1 | Define roles based on job responsibilities and organizational hierarchy. | Five job roles in backend/src/policy.ts; hierarchy in docs/access-control.md | five job roles with different least-privilege permissions | Tested |
+| 1.1-2 | Assign least-privilege permissions to each role based on required tasks. | PERMISSIONS table (policy.ts); deny-by-default Guard (http.ts) | all 45 non-public routes reject anonymous callers; five job roles with different least-privilege permissions; actions outside a role are refused by the server; administrator interface has users and backups but no stock or logs | Tested |
+| 1.1-3 | Implement a mechanism for assigning, modifying, and revoking roles. | Role requests and access review (admin.ts); Users and Role changes screens | role is requested, approved by another person and takes effect; auditor access review revokes a role back to Technician | Tested |
+| 1.1-4 | Support dynamic role change requests with a documented approval workflow. | POST /api/role-requests and decision; workflow in docs/access-control.md | role is requested, approved by another person and takes effect | Tested |
+| 1.1-5 | Enforce separation of duties so that no single user can both request and approve a privileged role change. | roleDecisionError (policy.ts): never own request; privileged needs Auditor | nobody can approve a request they filed or benefit from; privileged role needs the Security Auditor and raises an escalation alert; an administrator cannot disable a Security Auditor; an access review closes waiting requests, so revoked access cannot be re-granted | Tested |
+| 1.1-6 | Maintain an audit trail for all role assignments and changes. | RoleRequest table and role.* / access.* audit entries | every role request, decision and revocation is in the audit trail | Tested |
+| 1.1-7 | Review role assignments periodically (e.g., quarterly) to remove stale access. | 90-day review-due and stale flags, confirm or revoke (admin.ts, Users screen) | auditor access review revokes a role back to Technician; quarterly review flags overdue and stale accounts until confirmed | Tested |
+
+## 1.2 Identification and Registration
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 1.2-1 | Design a secure user registration form that collects only necessary information. | Registration takes name, username, email, password only; strict schema (auth.ts) | registration takes only four fields; a role cannot be self-assigned | Tested |
+| 1.2-2 | Implement email or mobile phone verification before account activation. | Single-use 30-minute email token before sign-in (auth.ts). *Note: Email goes to a local test mailbox; the requirement allows email or phone, and email is what is built* | account cannot sign in until the emailed link is confirmed | Tested |
+| 1.2-3 | Use CAPTCHA (e.g., reCAPTCHA v3) to prevent automated fake account creation while remaining user-friendly. | Built-in proof-of-work CAPTCHA on registration, single use, no third party (auth.ts); reCAPTCHA v3 supported. *Note: Proof of work makes mass sign-up costly but cannot prove a person is present; reCAPTCHA v3 replaces it when keys are set* | registration needs a solved, single-use challenge; with a reCAPTCHA secret set, a forged token is refused | Tested |
+| 1.2-4 | Allow users to securely update and manage their profiles. | Profile, password, devices and sessions on the Account screen | profile name can be updated; identity and role fields cannot | Tested |
+| 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | WebAuthn fingerprint or face as second factor; authenticator app is the fallback. *Note: Tested with a virtual authenticator; try it once with Windows Hello on real hardware* | fingerprint sign-in can be added and used, with the authenticator app as fallback | Tested |
+| 1.2-6 | Implement secure account recovery (identity verification before password reset). | Emailed link plus authenticator or backup code (password/reset) | password reset needs the emailed link AND a second factor, then ends all sessions | Tested |
+
+## 1.3 Password Authentication
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 1.3-1 | Password policies: Enforce minimum length (e.g., 12+ characters), complexity, and checks against common/breached password lists (e.g., Have I Been Pwned). Provide user guidance on creating strong passwords. | 12+ characters, complexity, common list, Have I Been Pwned, live guidance (policy.ts, ui.tsx). *Note: If the breach service is unreachable only the local rules apply, and a warning is logged* | short, common, personal and breached passwords are rejected; registration form shows live password guidance and the four fields only | Tested |
+| 1.3-2 | Password hashing: Use modern, salted hashing algorithms such as Argon2id, bcrypt, or scrypt. Never store plaintext passwords. Salting prevents rainbow-table attacks. | Argon2id with per-password salt (auth.ts) | passwords are stored as salted Argon2id hashes only | Tested |
+| 1.3-3 | Account lockout policy: Lock accounts temporarily after a defined number of failed login attempts (e.g., 5) to mitigate brute-force attacks, with a defined lockout duration and unlock procedure. | 5 failures lock for 15 minutes; administrator unlock or password reset | five failures lock the account for 15 minutes and raise an alert; administrator unlock procedure works; a burst of parallel guesses gets no more than five answers | Tested |
+| 1.3-4 | Secure password transmission: Enforce HTTPS/TLS for all authentication traffic. Never send passwords in URL parameters or logs. | TLS 1.2/1.3 at the proxy, HTTP redirect, tokens in URL fragments, no password logging. *Note: The certificate comes from a local authority* | HTTP redirects to HTTPS; TLS 1.3 used; TLS 1.1 refused; no password appears in any service log | Tested |
+| 1.3-5 | Password change: Provide a secure password change and reset flow with identity verification. | Change needs current password and fresh code; reset needs email and second factor | password reset needs the emailed link AND a second factor, then ends all sessions; password change needs the current password and signs out other devices | Tested |
+| 1.3-6 | Rate limiting: Apply rate limiting on login and password-reset endpoints. | Database-backed limits in the API (http.ts) and nginx limit_req | a burst of parallel guesses gets no more than five answers; login, password-reset and registration endpoints are rate limited | Tested |
+
+## 1.4 Token-Based Authentication and Session Management
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 1.4-1 | Implement token-based authentication (e.g., JWT or opaque tokens). | Opaque random tokens, only SHA-256 hashes stored (http.ts) | opaque tokens in HttpOnly Secure SameSite=Strict cookies; only hashes are stored | Tested |
+| 1.4-2 | Store tokens securely (e.g., HttpOnly, Secure cookies; avoid localStorage for sensitive tokens). | HttpOnly, Secure, SameSite=Strict cookies; no token in browser storage (only the light or dark preference) | opaque tokens in HttpOnly Secure SameSite=Strict cookies; only hashes are stored | Tested |
+| 1.4-3 | Set short token expiration and implement refresh tokens with rotation. | 10-minute access token; rotating refresh token with reuse detection | access token lasts 10 minutes; refresh rotates; a replayed refresh token kills the session | Tested |
+| 1.4-4 | Support token revocation and secure logout. | Server-side revocation on logout, per device, and on password or role change | logout and per-device sign-out revoke tokens on the server | Tested |
+| 1.4-5 | Enforce session timeout and idle timeout. | 15-minute idle and 8-hour absolute limits; warning in the browser | 15 minute idle timeout and 8 hour absolute limit are enforced | Tested |
+| 1.4-6 | Protect against session fixation and CSRF (e.g., anti-CSRF tokens, SameSite cookies). | New session at MFA; X-CSRF-Token, Origin check and SameSite cookies | a backup-code sign-in cannot do sensitive actions without an authenticator code; session identifier changes at MFA (no fixation) and the old one is dead; requests without the CSRF token or from another origin are refused | Tested |
+
+## 1.5 Multi-Factor Authentication (MFA)
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 1.5-1 | Require username/password as the first factor. | Password step only opens a session that can do nothing but MFA | password is only the first factor: nothing is reachable before the authenticator code | Tested |
+| 1.5-2 | Implement at least one additional factor: TOTP (e.g., Google Authenticator), push notification, hardware token, or biometrics. | TOTP required for every account, each code single-use | password is only the first factor: nothing is reachable before the authenticator code; all five demo accounts enrol TOTP and receive backup codes; a wrong or already used code is rejected | Tested |
+| 1.5-3 | Provide secure MFA enrollment, backup codes, and account recovery procedures. | QR enrolment, 8 one-time backup codes, email-verified MFA reset | all five demo accounts enrol TOTP and receive backup codes; a backup code signs in exactly once; a backup-code sign-in cannot do sensitive actions without an authenticator code; lost authenticator: password plus emailed link resets MFA and re-enrols; authenticator enrolment through the browser with backup codes | Tested |
+
+## 2.1 User Activity Logging
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 2.1-1 | Log all user activities, including username, timestamp, IP address, and action performed. | AuditLog: username, time, IP, action, result (core.ts) | entries carry username, timestamp, IP address and action | Tested |
+| 2.1-2 | Capture authentication events (success/failure), authorization decisions, and data changes. | auth, access and data categories | receive, request, approve, issue and adjust keep a sealed running balance; authentication successes and failures, access decisions and data changes are logged | Tested |
+| 2.1-3 | Log access to sensitive resources and administrative actions. | Logged: file downloads, exports, log verification, admin actions | sensitive reads and administrative actions are logged | Tested |
+
+## 2.2 System Event Logging
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 2.2-1 | Log critical system events: startup, shutdown, configuration changes, service failures, and security alerts. | startup, shutdown, configuration-change, service.failure, security.alert (main.ts, http.ts) | startup, shutdown, configuration change, service failure and security alerts are logged | Tested |
+
+## 2.3 Log Protection and Integrity
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 2.3-1 | Encrypt stored logs to protect sensitive information. | Detail encrypted with AES-256-GCM. *Note: Time, user, action and IP stay readable so the log can be searched* | log detail is encrypted in the database | Tested |
+| 2.3-2 | Implement tamper-evident logging (append-only storage, cryptographic hashing, or write-once storage). | Keyed hash chain, append-only triggers, database role without UPDATE/DELETE. *Note: Someone holding both the database superuser and the HMAC key could rewrite the chain* | neither the application account nor a plain superuser can edit or delete log rows; tampering that bypasses the triggers is detected in the log and the stock ledger; a stock figure changed outside the ledger is reported; entries deleted from the end of the log are exposed by the offsite record | Tested |
+| 2.3-3 | Restrict log access to authorized personnel only. | logs.read belongs to the Security Auditor only | actions outside a role are refused by the server; auditor sees the log, integrity check, alerts and trend dashboard | Tested |
+
+## 2.4 Centralized Logging and Monitoring
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 2.4-1 | Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation. | All instances and the worker write one central log table with search and dashboard. *Note: A built-in central log store, not a commercial SIEM* | both application instances and the worker write to one central log | Tested |
+| 2.4-2 | Define log retention policies in line with legal and operational requirements. | 365-day retention purge that keeps the chain verifiable (worker.ts) | logs past the retention period are purged and the remaining chain still verifies | Tested |
+| 2.4-3 | Monitor dashboards for security-relevant trends. | Alerts screen with 14-day trend table | security dashboard reports daily failures, denials and changes; auditor sees the log, integrity check, alerts and trend dashboard | Tested |
+
+## 2.5 Alerting Mechanisms
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 2.5-1 | Implement alerting for critical events and anomalies (e.g., multiple failed logins, privilege escalation, unusual data access, configuration changes). | Alerts: lockouts, privilege grants, repeated denials, tampering, config change, backup failure | privileged role needs the Security Auditor and raises an escalation alert; five failures lock the account for 15 minutes and raise an alert; tampering that bypasses the triggers is detected in the log and the stock ledger; a stock figure changed outside the ledger is reported; repeated denied requests raise an unusual-access alert; entries deleted from the end of the log are exposed by the offsite record; startup, shutdown, configuration change, service failure and security alerts are logged | Tested |
+| 2.5-2 | Route alerts to responsible teams with clear escalation procedures. | Email to Auditor, escalation to Administrators after 30 minutes; docs/incident-response.md. *Note: Mail is delivered to the local test mailbox* | alerts are mailed to the auditor, escalated to administrators if ignored, and acknowledged | Tested |
+
+## 3 Data Backups
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 3-1 | Regular backups: Schedule automated full and incremental backups according to a defined RPO/RTO. | Daily full and hourly incremental backups of the database and uploaded files (worker.ts); RPO 1 h, RTO 2 h | full and incremental backups run on a schedule and on demand | Tested |
+| 3-2 | Backup encryption: Encrypt backups at rest and in transit. | AES-256-GCM before storage or transfer; database connection over TLS. *Note: The link to the local object store is plain HTTP carrying already-encrypted files* | every application and worker database connection uses TLS; backup files are encrypted before storage and transfer | Tested |
+| 3-3 | Offsite and immutable copies: Follow the 3-2-1 rule (3 copies, 2 media types, 1 offsite) and keep at least one immutable copy to resist ransomware. | Live data, local volume, S3 object store with compliance-mode object lock. **Still open:** The 'offsite' copy is on the same computer; point OFFSITE_ENDPOINT at storage elsewhere | local plus offsite copy on different storage; the offsite version cannot be deleted | Partial |
+| 3-4 | Access control: Restrict backup access to authorized administrators only. | Only the worker reaches storage; backups.manage is Administrator only | only administrators manage backups; the web application cannot reach backup storage | Tested |
+| 3-5 | Restoration testing: Periodically test backup restoration to verify integrity and recoverability. | Weekly automatic restore test and scripts/restore.sh | restore test rebuilds a database from the offsite copy and queries it; disaster drill: parts table and uploaded files destroyed, all recovered from the offsite copy | Tested |
+| 3-6 | Audit logging: Log all backup and restore operations. | backup.* and restore.* audit entries | backup and restore operations are in the audit log | Tested |
+| 3-7 | Secure disposal: Securely wipe or destroy backup media at end of life. | Overwrite and delete expired files; media disposal procedure (docs/backup-and-recovery.md). *Note: Physical destruction of media is a written procedure* | expired backups are overwritten, removed and the disposal is logged | Tested |
+
+## 4.1 Input Validation and Output Encoding
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 4.1-1 | Validate all input on the server side (never rely on client-side validation alone). | zod strict schemas on every body; stock cannot go negative | server rejects bad values, unknown fields and impossible stock | Tested |
+| 4.1-2 | Use parameterized queries to prevent SQL injection. | Prisma parameterised queries only | SQL injection strings are treated as data | Tested |
+| 4.1-3 | Apply output encoding to prevent cross-site scripting (XSS). | React escaping, CSP, CSV formula guard | markup is returned as inert JSON and spreadsheet formulas are neutralised; script in a part name is shown as text and never runs | Tested |
+| 4.1-4 | Enforce allow-lists for file uploads (type, size, content). | PNG/JPEG/PDF by content, 2 MB, server-chosen name (stock.ts) | uploads are allow-listed by content and size | Tested |
+
+## 4.2 Secure Error Handling
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 4.2-1 | Return generic error messages to users; never expose stack traces, database errors, or internal paths. | Global ErrorFilter returns a reference number only (http.ts) | users get a generic message with a reference; detail stays in server logs | Tested |
+| 4.2-2 | Log detailed errors internally for debugging. | Stack trace to server log and audit entry with the same reference | users get a generic message with a reference; detail stays in server logs | Tested |
+
+## 4.3 Security Headers
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 4.3-1 | Enable HSTS, Content Security Policy (CSP), X-Content-Type-Options, X-Frame-Options, and Referrer-Policy. | HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy (deploy/nginx.conf) | HSTS, CSP, nosniff, frame and referrer headers on pages and API; no Content-Security-Policy violations or script errors on any screen | Tested |
+
+## 4.4 Data Protection
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 4.4-1 | Encrypt sensitive data at rest (databases, file storage) and in transit (TLS 1.2+, preferably TLS 1.3). | TLS to the API and database; names, emails, secrets, log detail, files and backups encrypted by the application. *Note: Usernames and stock records rely on full-disk encryption of the host* | HTTP redirects to HTTPS; TLS 1.3 used; TLS 1.1 refused; uploaded files and authenticator secrets are encrypted at rest; names and email addresses are encrypted in the database and readable in the application; every application and worker database connection uses TLS | Tested |
+| 4.4-2 | Classify data (public, internal, confidential, restricted) and apply controls accordingly. | docs/data-classification.md with controls per class | Written document or procedure (not testable by running code) | Documented |
+| 4.4-3 | Mask or pseudonymize personal data in non-production environments. | deploy/mask.sql | masking script removes personal data from a copy used outside production | Tested |
+| 4.4-4 | Define data retention and secure deletion policies. | Retention table; Erase personal data; automatic purges | disabled account can be securely erased while history stays attributable | Tested |
+
+## 4.5 API and Endpoint Security
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 4.5-1 | Authenticate and authorize every API request. | Global Guard on all routes; public list is explicit | all 45 non-public routes reject anonymous callers | Tested |
+| 4.5-2 | Apply rate limiting and input size limits on APIs. | Rate limits at proxy and API; 100 KB JSON, 2 MB upload | login, password-reset and registration endpoints are rate limited; request bodies are size limited at the API and the proxy | Tested |
+| 4.5-3 | Use mutual TLS (mTLS) for service-to-service communication where appropriate. | Mutual TLS proxy to API and services to database | API and database refuse clients without a certificate (mutual TLS) | Tested |
+| 4.5-4 | Document and restrict exposed endpoints. | docs/api.md; only proxy and test mailbox ports published on localhost | every mapped route is documented and only the web and mail UI ports are published | Tested |
+
+## 5.1 Secure Coding Practices
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 5.1-1 | Follow secure coding standards (e.g., OWASP ASVS, OWASP Top 10). | OWASP Top 10 mapping in docs/secure-development.md | unit tests of password, access, integrity and input rules | Tested |
+| 5.1-2 | Conduct peer code reviews with a security focus. | Review checklist (.github/pull_request_template.md); independent AI review recorded in docs/code-review.md. **Still open:** No person other than the author has reviewed the code: have a classmate do it and sign docs/code-review.md | Written document or procedure (not testable by running code) | Partial |
+| 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Secrets generated per install, ignored by git; startup fails without them | no credential in the git history (Gitleaks); secrets are generated per install | Tested |
+
+## 5.2 Security Testing
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST) and OWASP ZAP baseline (DAST): tests/ops.sh and CI | static analysis (Semgrep) reports no finding; dynamic scan (OWASP ZAP baseline) reports no failure | Tested |
+| 5.2-2 | Conduct dependency scanning for known vulnerabilities. | npm audit of shipped packages. *Note: Moderate findings remain in the test tool (Jest) only* | dependency scan: no high or critical finding in shipped packages | Tested |
+| 5.2-3 | Perform penetration testing before major releases. | Scripted attack cases and scans, written up in docs/pentest-report.md. *Note: Self-assessment by the author, not an independent penetration test* | Written document or procedure (not testable by running code) | Documented |
+| 5.2-4 | Integrate security checks into the CI/CD pipeline. | .github/workflows/ci.yml: build, tests, SAST, secrets, dependencies, DAST. **Still open:** The workflow has never run on GitHub; its steps were run locally | Written document or procedure (not testable by running code) | Partial |
+
+## 5.3 Secure Deployment
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 5.3-1 | Use staging environments for testing before production deployment. | Separate staging stack; all tests run there | release to staging: backup proven restorable, then deploy and health check | Tested |
+| 5.3-2 | Maintain version control and reproducible builds. | Git, package-lock.json, npm ci, base images pinned by digest | Written document or procedure (not testable by running code) | Documented |
+| 5.3-3 | Implement rollback procedures and verified backups before deployment. | scripts/deploy.sh (verified backup, health check) and scripts/rollback.sh | release to staging: backup proven restorable, then deploy and health check; rollback to the previous images | Tested |
+
+## 6.1 Incident Response Plan
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 6.1-1 | Define roles and responsibilities for incident handling. | docs/incident-response.md: roles | Written document or procedure (not testable by running code) | Documented |
+| 6.1-2 | Establish procedures for detection, containment, eradication, recovery, and post-incident review. | docs/incident-response.md: detect, contain, eradicate, recover, review | Written document or procedure (not testable by running code) | Documented |
+| 6.1-3 | Maintain contact lists and escalation paths. | docs/incident-response.md: contact table and escalation path. **Still open:** The table uses demonstration accounts and has no phone numbers: fill in real people and numbers | Written document or procedure (not testable by running code) | Partial |
+
+## 6.2 Business Continuity and Disaster Recovery
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 6.2-1 | Define RPO and RTO for critical systems. | docs/backup-and-recovery.md: RPO and RTO | Written document or procedure (not testable by running code) | Documented |
+| 6.2-2 | Document and test disaster recovery procedures. | Recovery procedure and automated drill (tests/ops.sh) | restore test rebuilds a database from the offsite copy and queries it; disaster drill: parts table and uploaded files destroyed, all recovered from the offsite copy | Tested |
+| 6.2-3 | Maintain redundant infrastructure where required. | Two API instances with failover in nginx. *Note: Database, proxy and host are single instances; the reasoning is in docs/backup-and-recovery.md* | the service keeps answering while one application instance is down | Tested |
+
+## 6.3 Security Awareness Training
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 6.3-1 | Train users on phishing, password hygiene, MFA, and incident reporting. | Guidance screen and docs/training.md | every user can open the awareness guidance | Tested |
+| 6.3-2 | Run periodic awareness campaigns and simulated phishing tests. | Campaign calendar; simulated phishing from the Users screen | simulated phishing campaign sends practice mail and records who clicked | Tested |
+
+## 8 Compliance and Governance
+
+| ID | Requirement | Implementation | Evidence | Status |
+|---|---|---|---|---|
+| 8-1 | Identify applicable legal and regulatory requirements (e.g., data protection laws). | docs/compliance.md: Proclamations 1321/2024 and 958/2016. *Note: Summarised from secondary sources; check the official text* | Written document or procedure (not testable by running code) | Documented |
+| 8-2 | Maintain security policies and acceptable use policies. | docs/security-policy.md | Written document or procedure (not testable by running code) | Documented |
+| 8-3 | Conduct periodic security reviews and audits. | Review and audit calendar in docs/compliance.md. *Note: The calendar is defined; the periodic reviews happen over time* | Written document or procedure (not testable by running code) | Documented |
+| 8-4 | Track and remediate identified risks using a risk register. | docs/risk-register.md | Written document or procedure (not testable by running code) | Documented |
+| 8-5 | Document change management procedures for security-relevant changes | Change management in docs/compliance.md; PR template | Written document or procedure (not testable by running code) | Documented |

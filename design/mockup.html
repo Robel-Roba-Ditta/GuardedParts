@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GuardedParts design mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--floor:#E9ECEA;--paper:#fff;--ink:#17212B;--mute:#55626E;--line:#C5CDD1;--rule:#E1E6E8;--blue:#1F4E8C;--yellow:#F2C200;--red:#B3261E;--green:#256B45}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.45 'Atkinson Hyperlegible',system-ui,sans-serif;background:var(--floor);color:var(--ink)}
+h1,h2,.loc,.brand,.bal{font-family:'Barlow Semi Condensed',sans-serif}
+h1{font-size:28px;font-weight:600;line-height:1.15}h2{font-size:19px;font-weight:600;margin:28px 0 8px}
+a{color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.screen{display:none}.screen.on{display:block}
+header{background:var(--ink);color:#fff;display:flex;align-items:stretch;padding:0 24px;gap:4px;flex-wrap:wrap}
+.brand{font-size:20px;font-weight:700;padding:11px 24px 11px 0}
+header a{color:#C9D1D8;text-decoration:none;padding:15px 12px 11px;border-bottom:4px solid transparent}
+header a.cur{color:#fff;border-color:var(--yellow)}
+header .who{margin-left:auto;align-self:center;font-size:13px;color:#C9D1D8}
+main{max-width:1120px;margin:0 auto;padding:28px 24px 56px}
+.head{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.head .end{margin-left:auto;display:flex;gap:8px}
+button,.btn{font:700 14px 'Atkinson Hyperlegible',sans-serif;padding:9px 16px;border:1px solid var(--blue);border-radius:3px;background:var(--blue);color:#fff;cursor:pointer}
+button.alt{background:var(--paper);color:var(--blue)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+input,select{font:inherit;padding:9px 10px;border:1px solid #8B979F;border-radius:3px;background:#fff;width:100%}
+.wrap{overflow-x:auto;background:var(--paper);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-size:13px;color:var(--mute);border-bottom:2px solid var(--ink)}
+tr:last-child td{border-bottom:0}.n{text-align:right}
+.loc{display:inline-block;background:var(--yellow);font-weight:700;padding:1px 8px;border-radius:2px;font-size:16px}
+.big .loc,.loc.big{font-size:34px;padding:6px 16px}
+.low{color:var(--red);font-weight:700}.ok{color:var(--green)}.mute{color:var(--mute);font-size:13px}
+/* bin card: ruled stock columns, as on the paper card */
+.card th.s,.card td.s{border-left:1px solid var(--line);width:90px;text-align:right}
+.card td.bal{font-size:20px;font-weight:700;background:#F5F7F7}
+.bal.top{font-size:44px;font-weight:700;line-height:1}
+.note{border-left:4px solid var(--red);background:var(--paper);padding:10px 14px;margin-bottom:16px}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.box{background:var(--paper);border:1px solid var(--line);border-top:6px solid var(--yellow);width:100%;max-width:380px;padding:28px}
+.box label{display:block;font-weight:700;font-size:14px;margin:14px 0 4px}
+.box button{width:100%;margin:20px 0 12px}
+.code{font-size:26px;letter-spacing:.45em;text-align:center}
+</style></head><body>
+
+<section class="screen" id="signin"><div class="login"><form class="box" onsubmit="go('code');return false">
+<h1>GuardedParts</h1><p class="mute">Spare parts and stock tracking</p>
+<label for="u">Username</label><input id="u" value="hana.bekele" autocomplete="off">
+<label for="p">Password</label><input id="p" type="password" value="mockupmockup">
+<button>Continue</button><a>Forgot your password?</a> &nbsp; <a>Create an account</a>
+</form></div></section>
+
+<section class="screen" id="code"><div class="login"><form class="box" onsubmit="go('today');return false">
+<h1>Enter your code</h1><p class="mute">Open your authenticator app and type the 6 digits for GuardedParts.</p>
+<label for="c">6-digit code</label><input id="c" class="code" inputmode="numeric" maxlength="6">
+<button>Sign in</button><a>Use a backup code</a> &nbsp; <a>Use fingerprint</a>
+</form></div></section>
+
+<template id="nav"><header><span class="brand">GuardedParts</span>
+<a data-s="today">Today</a><a data-s="parts">Parts</a><a data-s="card">Bin card</a><a data-s="log">Audit log</a>
+<span class="who">Hana Bekele, Store Manager &nbsp; <a data-s="signin">Sign out</a></span></header></template>
+
+<section class="screen" id="today"><main>
+<div class="head"><h1>Tuesday, 8 December</h1></div>
+<h2>Waiting for your approval</h2>
+<div class="wrap"><table><tr><th>Part</th><th class="n">Qty</th><th>Requested by</th><th>For</th><th>Waiting</th><th></th></tr>
+<tr><td><a onclick="go('card')">Ball bearing 6204</a></td><td class="n">2</td><td>Samuel Tadesse</td><td>Line 2 conveyor</td><td>35 min</td><td class="n"><button>Approve</button> <button class="alt">Decline</button></td></tr>
+<tr><td>V-belt A42</td><td class="n">1</td><td>Meron Alemu</td><td>Compressor 1</td><td>2 h</td><td class="n"><button>Approve</button> <button class="alt">Decline</button></td></tr></table></div>
+<h2>Below reorder level</h2>
+<div class="wrap"><table><tr><th>Shelf</th><th>Part</th><th class="n">In stock</th><th class="n">Reorder at</th><th>Supplier</th></tr>
+<tr><td><span class="loc">A-03-2</span></td><td><a onclick="go('card')">Ball bearing 6204</a></td><td class="n low">3</td><td class="n">10</td><td>Nile Industrial Supply</td></tr>
+<tr><td><span class="loc">C-01-4</span></td><td>Hydraulic seal kit 50 mm</td><td class="n low">0</td><td class="n">4</td><td>Abay Hydraulics</td></tr></table></div>
+</main></section>
+
+<section class="screen" id="parts"><main>
+<div class="head"><h1>Parts</h1><div class="end"><button>Add part</button></div></div>
+<p style="max-width:420px;margin-bottom:12px"><input aria-label="Search parts" placeholder="Search by name, part number or shelf" oninput="for(const r of document.querySelectorAll('#pt tbody tr'))r.hidden=!r.textContent.toLowerCase().includes(this.value.toLowerCase())"></p>
+<div class="wrap"><table id="pt"><thead><tr><th>Shelf</th><th>Part number</th><th>Name</th><th class="n">In stock</th><th>Unit</th></tr></thead><tbody>
+<tr><td><span class="loc">A-03-2</span></td><td>BRG-6204</td><td><a onclick="go('card')">Ball bearing 6204</a></td><td class="n low">3, low</td><td>piece</td></tr>
+<tr><td><span class="loc">A-05-1</span></td><td>BLT-A42</td><td>V-belt A42</td><td class="n">12</td><td>piece</td></tr>
+<tr><td><span class="loc">B-02-3</span></td><td>FLT-0912</td><td>Oil filter</td><td class="n">48</td><td>piece</td></tr>
+<tr><td><span class="loc">C-01-4</span></td><td>SEAL-HK50</td><td>Hydraulic seal kit 50 mm</td><td class="n low">0, out</td><td>kit</td></tr></tbody></table></div>
+</main></section>
+
+<section class="screen" id="card"><main>
+<div class="head big"><span class="loc big">A-03-2</span><div><h1>Ball bearing 6204</h1><p class="mute">BRG-6204, Nile Industrial Supply</p></div>
+<div class="end" style="align-items:center;gap:24px"><div class="n"><div class="bal top low">3</div><div class="mute">left, reorder at 10</div></div></div></div>
+<p style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><button>Issue part</button><button class="alt">Receive stock</button><button class="alt">Return</button><button class="alt">Request adjustment</button></p>
+<div class="wrap"><table class="card"><tr><th>Date</th><th>What happened</th><th>Reference</th><th class="s">In</th><th class="s">Out</th><th class="s">Balance</th><th>By</th><th>Record</th></tr>
+<tr><td>08 Dec, 09:14</td><td>Issued to Line 2 conveyor</td><td>REQ-0231</td><td class="s"></td><td class="s">2</td><td class="s bal">3</td><td>Dawit G.</td><td class="ok">Verified</td></tr>
+<tr><td>05 Dec, 15:40</td><td>Count correction, 1 damaged</td><td>ADJ-0017</td><td class="s"></td><td class="s">1</td><td class="s bal">5</td><td>Dawit G.</td><td class="ok">Verified</td></tr>
+<tr><td>02 Dec, 11:02</td><td>Returned unused</td><td>REQ-0219</td><td class="s">1</td><td class="s"></td><td class="s bal">6</td><td>Dawit G.</td><td class="ok">Verified</td></tr>
+<tr><td>28 Nov, 08:30</td><td>Received from supplier</td><td>GRN-0104</td><td class="s">5</td><td class="s"></td><td class="s bal">5</td><td>Dawit G.</td><td class="ok">Verified</td></tr></table></div>
+<p class="mute" style="margin-top:8px">Entries cannot be edited or deleted. To fix a mistake, add a correction.</p>
+</main></section>
+
+<section class="screen" id="log"><main>
+<div class="head"><h1>Audit log</h1><div class="end"><button class="alt">Check integrity</button></div></div>
+<div class="note"><b>5 failed sign-ins for meron.alemu.</b> Account locked until 10:02. <a>Review alert</a></div>
+<div class="wrap"><table><tr><th>Time</th><th>User</th><th>Action</th><th>Result</th><th>IP address</th></tr>
+<tr><td>09:47:12</td><td>meron.alemu</td><td>Sign in</td><td class="low">Locked</td><td>10.0.4.31</td></tr>
+<tr><td>09:14:03</td><td>dawit.girma</td><td>Issue stock, BRG-6204</td><td class="ok">Allowed</td><td>10.0.4.12</td></tr>
+<tr><td>08:58:40</td><td>samuel.tadesse</td><td>Open audit log</td><td class="low">Denied</td><td>10.0.4.27</td></tr>
+<tr><td>08:30:00</td><td>system</td><td>Hourly backup</td><td class="ok">Completed</td><td></td></tr></table></div>
+</main></section>
+
+<script>
+const nav=document.getElementById('nav').content;
+for(const s of ['today','parts','card','log']){const n=nav.cloneNode(true);n.querySelector(`[data-s=${s}]`).className='cur';document.getElementById(s).prepend(n)}
+function go(id){location.hash=id}
+function show(){const id=location.hash.slice(1)||'signin';document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===id))}
+document.addEventListener('click',e=>{const s=e.target.dataset.s;if(s)go(s)});
+onhashchange=show;show();
+</script></body></html>

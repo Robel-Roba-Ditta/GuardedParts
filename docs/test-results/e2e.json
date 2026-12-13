@@ -1,0 +1,560 @@
+{
+ "ranAt": "2026-12-08T20:34:23.132Z",
+ "target": "guardedparts-staging",
+ "results": [
+  {
+   "ids": [
+    "4.3-1"
+   ],
+   "name": "HSTS, CSP, nosniff, frame and referrer headers on pages and API",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-4",
+    "4.4-1"
+   ],
+   "name": "HTTP redirects to HTTPS; TLS 1.3 used; TLS 1.1 refused",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.5-1",
+    "1.1-2"
+   ],
+   "name": "all 45 non-public routes reject anonymous callers",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.5-4"
+   ],
+   "name": "every mapped route is documented and only the web and mail UI ports are published",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.5-1",
+    "1.5-2"
+   ],
+   "name": "password is only the first factor: nothing is reachable before the authenticator code",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.5-2",
+    "1.5-3"
+   ],
+   "name": "all five demo accounts enrol TOTP and receive backup codes",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.5-2"
+   ],
+   "name": "a wrong or already used code is rejected",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.5-3"
+   ],
+   "name": "a backup code signs in exactly once",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-2"
+   ],
+   "name": "passwords are stored as salted Argon2id hashes only",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-1",
+    "1.1-2"
+   ],
+   "name": "five job roles with different least-privilege permissions",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-2",
+    "2.3-3"
+   ],
+   "name": "actions outside a role are refused by the server",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-3",
+    "1.1-4"
+   ],
+   "name": "role is requested, approved by another person and takes effect",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-3",
+    "1.1-7"
+   ],
+   "name": "auditor access review revokes a role back to Technician",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-5"
+   ],
+   "name": "nobody can approve a request they filed or benefit from",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-5",
+    "2.5-1"
+   ],
+   "name": "privileged role needs the Security Auditor and raises an escalation alert",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-6"
+   ],
+   "name": "every role request, decision and revocation is in the audit trail",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-7"
+   ],
+   "name": "quarterly review flags overdue and stale accounts until confirmed",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.1-2"
+   ],
+   "name": "receive, request, approve, issue and adjust keep a sealed running balance",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.1-1"
+   ],
+   "name": "server rejects bad values, unknown fields and impossible stock",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.1-2"
+   ],
+   "name": "SQL injection strings are treated as data",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.1-3"
+   ],
+   "name": "markup is returned as inert JSON and spreadsheet formulas are neutralised",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.1-4"
+   ],
+   "name": "uploads are allow-listed by content and size",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.4-1"
+   ],
+   "name": "uploaded files and authenticator secrets are encrypted at rest",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.4-1"
+   ],
+   "name": "names and email addresses are encrypted in the database and readable in the application",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.2-1",
+    "4.2-2"
+   ],
+   "name": "users get a generic message with a reference; detail stays in server logs",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.2-3"
+   ],
+   "name": "registration needs a solved, single-use challenge",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.2-1"
+   ],
+   "name": "registration takes only four fields; a role cannot be self-assigned",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-1"
+   ],
+   "name": "short, common, personal and breached passwords are rejected",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.2-2"
+   ],
+   "name": "account cannot sign in until the emailed link is confirmed",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.2-4"
+   ],
+   "name": "profile name can be updated; identity and role fields cannot",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.2-6",
+    "1.3-5"
+   ],
+   "name": "password reset needs the emailed link AND a second factor, then ends all sessions",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-5"
+   ],
+   "name": "password change needs the current password and signs out other devices",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-3",
+    "2.5-1"
+   ],
+   "name": "five failures lock the account for 15 minutes and raise an alert",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-3"
+   ],
+   "name": "administrator unlock procedure works",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-3",
+    "1.3-6"
+   ],
+   "name": "a burst of parallel guesses gets no more than five answers",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-5"
+   ],
+   "name": "an administrator cannot disable a Security Auditor",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.1-5"
+   ],
+   "name": "an access review closes waiting requests, so revoked access cannot be re-granted",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.5-3",
+    "1.4-6"
+   ],
+   "name": "a backup-code sign-in cannot do sensitive actions without an authenticator code",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-6",
+    "4.5-2"
+   ],
+   "name": "login, password-reset and registration endpoints are rate limited",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.5-2"
+   ],
+   "name": "request bodies are size limited at the API and the proxy",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.4-1",
+    "1.4-2"
+   ],
+   "name": "opaque tokens in HttpOnly Secure SameSite=Strict cookies; only hashes are stored",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.4-6"
+   ],
+   "name": "session identifier changes at MFA (no fixation) and the old one is dead",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.4-6"
+   ],
+   "name": "requests without the CSRF token or from another origin are refused",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.4-3"
+   ],
+   "name": "access token lasts 10 minutes; refresh rotates; a replayed refresh token kills the session",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.4-4"
+   ],
+   "name": "logout and per-device sign-out revoke tokens on the server",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.4-5"
+   ],
+   "name": "15 minute idle timeout and 8 hour absolute limit are enforced",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.5-3"
+   ],
+   "name": "lost authenticator: password plus emailed link resets MFA and re-enrols",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.1-1"
+   ],
+   "name": "entries carry username, timestamp, IP address and action",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.1-2"
+   ],
+   "name": "authentication successes and failures, access decisions and data changes are logged",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.1-3"
+   ],
+   "name": "sensitive reads and administrative actions are logged",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.3-1"
+   ],
+   "name": "log detail is encrypted in the database",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.3-2"
+   ],
+   "name": "neither the application account nor a plain superuser can edit or delete log rows",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.3-2",
+    "2.5-1"
+   ],
+   "name": "tampering that bypasses the triggers is detected in the log and the stock ledger",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.3-2",
+    "2.5-1"
+   ],
+   "name": "a stock figure changed outside the ledger is reported",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.4-1"
+   ],
+   "name": "both application instances and the worker write to one central log",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.4-3"
+   ],
+   "name": "security dashboard reports daily failures, denials and changes",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.5-1"
+   ],
+   "name": "repeated denied requests raise an unusual-access alert",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.5-2"
+   ],
+   "name": "alerts are mailed to the auditor, escalated to administrators if ignored, and acknowledged",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.4-1",
+    "3-2"
+   ],
+   "name": "every application and worker database connection uses TLS",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.5-3"
+   ],
+   "name": "API and database refuse clients without a certificate (mutual TLS)",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.4-3"
+   ],
+   "name": "masking script removes personal data from a copy used outside production",
+   "ok": true
+  },
+  {
+   "ids": [
+    "4.4-4"
+   ],
+   "name": "disabled account can be securely erased while history stays attributable",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.3-4"
+   ],
+   "name": "no password appears in any service log",
+   "ok": true
+  },
+  {
+   "ids": [
+    "3-1"
+   ],
+   "name": "full and incremental backups run on a schedule and on demand",
+   "ok": true
+  },
+  {
+   "ids": [
+    "3-2"
+   ],
+   "name": "backup files are encrypted before storage and transfer",
+   "ok": true
+  },
+  {
+   "ids": [
+    "3-3"
+   ],
+   "name": "local plus offsite copy on different storage; the offsite version cannot be deleted",
+   "ok": true
+  },
+  {
+   "ids": [
+    "3-4"
+   ],
+   "name": "only administrators manage backups; the web application cannot reach backup storage",
+   "ok": true
+  },
+  {
+   "ids": [
+    "3-5",
+    "6.2-2"
+   ],
+   "name": "restore test rebuilds a database from the offsite copy and queries it",
+   "ok": true
+  },
+  {
+   "ids": [
+    "3-6"
+   ],
+   "name": "backup and restore operations are in the audit log",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.3-2",
+    "2.5-1"
+   ],
+   "name": "entries deleted from the end of the log are exposed by the offsite record",
+   "ok": true
+  },
+  {
+   "ids": [
+    "6.3-2"
+   ],
+   "name": "simulated phishing campaign sends practice mail and records who clicked",
+   "ok": true
+  },
+  {
+   "ids": [
+    "6.2-3"
+   ],
+   "name": "the service keeps answering while one application instance is down",
+   "ok": true
+  },
+  {
+   "ids": [
+    "1.2-3"
+   ],
+   "name": "with a reCAPTCHA secret set, a forged token is refused",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.2-1",
+    "2.5-1"
+   ],
+   "name": "startup, shutdown, configuration change, service failure and security alerts are logged",
+   "ok": true
+  },
+  {
+   "ids": [
+    "3-7"
+   ],
+   "name": "expired backups are overwritten, removed and the disposal is logged",
+   "ok": true
+  },
+  {
+   "ids": [
+    "2.4-2"
+   ],
+   "name": "logs past the retention period are purged and the remaining chain still verifies",
+   "ok": true
+  }
+ ]
+}

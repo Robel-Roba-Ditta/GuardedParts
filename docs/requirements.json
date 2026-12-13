@@ -1,0 +1,427 @@
+[
+ {
+  "id": "1.1-1",
+  "section": "1.1 Role-Based Access Control (RBAC)",
+  "text": "Define roles based on job responsibilities and organizational hierarchy."
+ },
+ {
+  "id": "1.1-2",
+  "section": "1.1 Role-Based Access Control (RBAC)",
+  "text": "Assign least-privilege permissions to each role based on required tasks."
+ },
+ {
+  "id": "1.1-3",
+  "section": "1.1 Role-Based Access Control (RBAC)",
+  "text": "Implement a mechanism for assigning, modifying, and revoking roles."
+ },
+ {
+  "id": "1.1-4",
+  "section": "1.1 Role-Based Access Control (RBAC)",
+  "text": "Support dynamic role change requests with a documented approval workflow."
+ },
+ {
+  "id": "1.1-5",
+  "section": "1.1 Role-Based Access Control (RBAC)",
+  "text": "Enforce separation of duties so that no single user can both request and approve a privileged role change."
+ },
+ {
+  "id": "1.1-6",
+  "section": "1.1 Role-Based Access Control (RBAC)",
+  "text": "Maintain an audit trail for all role assignments and changes."
+ },
+ {
+  "id": "1.1-7",
+  "section": "1.1 Role-Based Access Control (RBAC)",
+  "text": "Review role assignments periodically (e.g., quarterly) to remove stale access."
+ },
+ {
+  "id": "1.2-1",
+  "section": "1.2 Identification and Registration",
+  "text": "Design a secure user registration form that collects only necessary information."
+ },
+ {
+  "id": "1.2-2",
+  "section": "1.2 Identification and Registration",
+  "text": "Implement email or mobile phone verification before account activation."
+ },
+ {
+  "id": "1.2-3",
+  "section": "1.2 Identification and Registration",
+  "text": "Use CAPTCHA (e.g., reCAPTCHA v3) to prevent automated fake account creation while remaining user-friendly."
+ },
+ {
+  "id": "1.2-4",
+  "section": "1.2 Identification and Registration",
+  "text": "Allow users to securely update and manage their profiles."
+ },
+ {
+  "id": "1.2-5",
+  "section": "1.2 Identification and Registration",
+  "text": "Support biometric authentication where applicable, with a secure fallback method."
+ },
+ {
+  "id": "1.2-6",
+  "section": "1.2 Identification and Registration",
+  "text": "Implement secure account recovery (identity verification before password reset)."
+ },
+ {
+  "id": "1.3-1",
+  "section": "1.3 Password Authentication",
+  "text": "Password policies: Enforce minimum length (e.g., 12+ characters), complexity, and checks against common/breached password lists (e.g., Have I Been Pwned). Provide user guidance on creating strong passwords."
+ },
+ {
+  "id": "1.3-2",
+  "section": "1.3 Password Authentication",
+  "text": "Password hashing: Use modern, salted hashing algorithms such as Argon2id, bcrypt, or scrypt. Never store plaintext passwords. Salting prevents rainbow-table attacks."
+ },
+ {
+  "id": "1.3-3",
+  "section": "1.3 Password Authentication",
+  "text": "Account lockout policy: Lock accounts temporarily after a defined number of failed login attempts (e.g., 5) to mitigate brute-force attacks, with a defined lockout duration and unlock procedure."
+ },
+ {
+  "id": "1.3-4",
+  "section": "1.3 Password Authentication",
+  "text": "Secure password transmission: Enforce HTTPS/TLS for all authentication traffic. Never send passwords in URL parameters or logs."
+ },
+ {
+  "id": "1.3-5",
+  "section": "1.3 Password Authentication",
+  "text": "Password change: Provide a secure password change and reset flow with identity verification."
+ },
+ {
+  "id": "1.3-6",
+  "section": "1.3 Password Authentication",
+  "text": "Rate limiting: Apply rate limiting on login and password-reset endpoints."
+ },
+ {
+  "id": "1.4-1",
+  "section": "1.4 Token-Based Authentication and Session Management",
+  "text": "Implement token-based authentication (e.g., JWT or opaque tokens)."
+ },
+ {
+  "id": "1.4-2",
+  "section": "1.4 Token-Based Authentication and Session Management",
+  "text": "Store tokens securely (e.g., HttpOnly, Secure cookies; avoid localStorage for sensitive tokens)."
+ },
+ {
+  "id": "1.4-3",
+  "section": "1.4 Token-Based Authentication and Session Management",
+  "text": "Set short token expiration and implement refresh tokens with rotation."
+ },
+ {
+  "id": "1.4-4",
+  "section": "1.4 Token-Based Authentication and Session Management",
+  "text": "Support token revocation and secure logout."
+ },
+ {
+  "id": "1.4-5",
+  "section": "1.4 Token-Based Authentication and Session Management",
+  "text": "Enforce session timeout and idle timeout."
+ },
+ {
+  "id": "1.4-6",
+  "section": "1.4 Token-Based Authentication and Session Management",
+  "text": "Protect against session fixation and CSRF (e.g., anti-CSRF tokens, SameSite cookies)."
+ },
+ {
+  "id": "1.5-1",
+  "section": "1.5 Multi-Factor Authentication (MFA)",
+  "text": "Require username/password as the first factor."
+ },
+ {
+  "id": "1.5-2",
+  "section": "1.5 Multi-Factor Authentication (MFA)",
+  "text": "Implement at least one additional factor: TOTP (e.g., Google Authenticator), push notification, hardware token, or biometrics."
+ },
+ {
+  "id": "1.5-3",
+  "section": "1.5 Multi-Factor Authentication (MFA)",
+  "text": "Provide secure MFA enrollment, backup codes, and account recovery procedures."
+ },
+ {
+  "id": "2.1-1",
+  "section": "2.1 User Activity Logging",
+  "text": "Log all user activities, including username, timestamp, IP address, and action performed."
+ },
+ {
+  "id": "2.1-2",
+  "section": "2.1 User Activity Logging",
+  "text": "Capture authentication events (success/failure), authorization decisions, and data changes."
+ },
+ {
+  "id": "2.1-3",
+  "section": "2.1 User Activity Logging",
+  "text": "Log access to sensitive resources and administrative actions."
+ },
+ {
+  "id": "2.2-1",
+  "section": "2.2 System Event Logging",
+  "text": "Log critical system events: startup, shutdown, configuration changes, service failures, and security alerts."
+ },
+ {
+  "id": "2.3-1",
+  "section": "2.3 Log Protection and Integrity",
+  "text": "Encrypt stored logs to protect sensitive information."
+ },
+ {
+  "id": "2.3-2",
+  "section": "2.3 Log Protection and Integrity",
+  "text": "Implement tamper-evident logging (append-only storage, cryptographic hashing, or write-once storage)."
+ },
+ {
+  "id": "2.3-3",
+  "section": "2.3 Log Protection and Integrity",
+  "text": "Restrict log access to authorized personnel only."
+ },
+ {
+  "id": "2.4-1",
+  "section": "2.4 Centralized Logging and Monitoring",
+  "text": "Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation."
+ },
+ {
+  "id": "2.4-2",
+  "section": "2.4 Centralized Logging and Monitoring",
+  "text": "Define log retention policies in line with legal and operational requirements."
+ },
+ {
+  "id": "2.4-3",
+  "section": "2.4 Centralized Logging and Monitoring",
+  "text": "Monitor dashboards for security-relevant trends."
+ },
+ {
+  "id": "2.5-1",
+  "section": "2.5 Alerting Mechanisms",
+  "text": "Implement alerting for critical events and anomalies (e.g., multiple failed logins, privilege escalation, unusual data access, configuration changes)."
+ },
+ {
+  "id": "2.5-2",
+  "section": "2.5 Alerting Mechanisms",
+  "text": "Route alerts to responsible teams with clear escalation procedures."
+ },
+ {
+  "id": "3-1",
+  "section": "3 Data Backups",
+  "text": "Regular backups: Schedule automated full and incremental backups according to a defined RPO/RTO."
+ },
+ {
+  "id": "3-2",
+  "section": "3 Data Backups",
+  "text": "Backup encryption: Encrypt backups at rest and in transit."
+ },
+ {
+  "id": "3-3",
+  "section": "3 Data Backups",
+  "text": "Offsite and immutable copies: Follow the 3-2-1 rule (3 copies, 2 media types, 1 offsite) and keep at least one immutable copy to resist ransomware."
+ },
+ {
+  "id": "3-4",
+  "section": "3 Data Backups",
+  "text": "Access control: Restrict backup access to authorized administrators only."
+ },
+ {
+  "id": "3-5",
+  "section": "3 Data Backups",
+  "text": "Restoration testing: Periodically test backup restoration to verify integrity and recoverability."
+ },
+ {
+  "id": "3-6",
+  "section": "3 Data Backups",
+  "text": "Audit logging: Log all backup and restore operations."
+ },
+ {
+  "id": "3-7",
+  "section": "3 Data Backups",
+  "text": "Secure disposal: Securely wipe or destroy backup media at end of life."
+ },
+ {
+  "id": "4.1-1",
+  "section": "4.1 Input Validation and Output Encoding",
+  "text": "Validate all input on the server side (never rely on client-side validation alone)."
+ },
+ {
+  "id": "4.1-2",
+  "section": "4.1 Input Validation and Output Encoding",
+  "text": "Use parameterized queries to prevent SQL injection."
+ },
+ {
+  "id": "4.1-3",
+  "section": "4.1 Input Validation and Output Encoding",
+  "text": "Apply output encoding to prevent cross-site scripting (XSS)."
+ },
+ {
+  "id": "4.1-4",
+  "section": "4.1 Input Validation and Output Encoding",
+  "text": "Enforce allow-lists for file uploads (type, size, content)."
+ },
+ {
+  "id": "4.2-1",
+  "section": "4.2 Secure Error Handling",
+  "text": "Return generic error messages to users; never expose stack traces, database errors, or internal paths."
+ },
+ {
+  "id": "4.2-2",
+  "section": "4.2 Secure Error Handling",
+  "text": "Log detailed errors internally for debugging."
+ },
+ {
+  "id": "4.3-1",
+  "section": "4.3 Security Headers",
+  "text": "Enable HSTS, Content Security Policy (CSP), X-Content-Type-Options, X-Frame-Options, and Referrer-Policy."
+ },
+ {
+  "id": "4.4-1",
+  "section": "4.4 Data Protection",
+  "text": "Encrypt sensitive data at rest (databases, file storage) and in transit (TLS 1.2+, preferably TLS 1.3)."
+ },
+ {
+  "id": "4.4-2",
+  "section": "4.4 Data Protection",
+  "text": "Classify data (public, internal, confidential, restricted) and apply controls accordingly."
+ },
+ {
+  "id": "4.4-3",
+  "section": "4.4 Data Protection",
+  "text": "Mask or pseudonymize personal data in non-production environments."
+ },
+ {
+  "id": "4.4-4",
+  "section": "4.4 Data Protection",
+  "text": "Define data retention and secure deletion policies."
+ },
+ {
+  "id": "4.5-1",
+  "section": "4.5 API and Endpoint Security",
+  "text": "Authenticate and authorize every API request."
+ },
+ {
+  "id": "4.5-2",
+  "section": "4.5 API and Endpoint Security",
+  "text": "Apply rate limiting and input size limits on APIs."
+ },
+ {
+  "id": "4.5-3",
+  "section": "4.5 API and Endpoint Security",
+  "text": "Use mutual TLS (mTLS) for service-to-service communication where appropriate."
+ },
+ {
+  "id": "4.5-4",
+  "section": "4.5 API and Endpoint Security",
+  "text": "Document and restrict exposed endpoints."
+ },
+ {
+  "id": "5.1-1",
+  "section": "5.1 Secure Coding Practices",
+  "text": "Follow secure coding standards (e.g., OWASP ASVS, OWASP Top 10)."
+ },
+ {
+  "id": "5.1-2",
+  "section": "5.1 Secure Coding Practices",
+  "text": "Conduct peer code reviews with a security focus."
+ },
+ {
+  "id": "5.1-3",
+  "section": "5.1 Secure Coding Practices",
+  "text": "Avoid hard-coded credentials and insecure defaults."
+ },
+ {
+  "id": "5.2-1",
+  "section": "5.2 Security Testing",
+  "text": "Perform static application security testing (SAST) and dynamic application security testing (DAST)."
+ },
+ {
+  "id": "5.2-2",
+  "section": "5.2 Security Testing",
+  "text": "Conduct dependency scanning for known vulnerabilities."
+ },
+ {
+  "id": "5.2-3",
+  "section": "5.2 Security Testing",
+  "text": "Perform penetration testing before major releases."
+ },
+ {
+  "id": "5.2-4",
+  "section": "5.2 Security Testing",
+  "text": "Integrate security checks into the CI/CD pipeline."
+ },
+ {
+  "id": "5.3-1",
+  "section": "5.3 Secure Deployment",
+  "text": "Use staging environments for testing before production deployment."
+ },
+ {
+  "id": "5.3-2",
+  "section": "5.3 Secure Deployment",
+  "text": "Maintain version control and reproducible builds."
+ },
+ {
+  "id": "5.3-3",
+  "section": "5.3 Secure Deployment",
+  "text": "Implement rollback procedures and verified backups before deployment."
+ },
+ {
+  "id": "6.1-1",
+  "section": "6.1 Incident Response Plan",
+  "text": "Define roles and responsibilities for incident handling."
+ },
+ {
+  "id": "6.1-2",
+  "section": "6.1 Incident Response Plan",
+  "text": "Establish procedures for detection, containment, eradication, recovery, and post-incident review."
+ },
+ {
+  "id": "6.1-3",
+  "section": "6.1 Incident Response Plan",
+  "text": "Maintain contact lists and escalation paths."
+ },
+ {
+  "id": "6.2-1",
+  "section": "6.2 Business Continuity and Disaster Recovery",
+  "text": "Define RPO and RTO for critical systems."
+ },
+ {
+  "id": "6.2-2",
+  "section": "6.2 Business Continuity and Disaster Recovery",
+  "text": "Document and test disaster recovery procedures."
+ },
+ {
+  "id": "6.2-3",
+  "section": "6.2 Business Continuity and Disaster Recovery",
+  "text": "Maintain redundant infrastructure where required."
+ },
+ {
+  "id": "6.3-1",
+  "section": "6.3 Security Awareness Training",
+  "text": "Train users on phishing, password hygiene, MFA, and incident reporting."
+ },
+ {
+  "id": "6.3-2",
+  "section": "6.3 Security Awareness Training",
+  "text": "Run periodic awareness campaigns and simulated phishing tests."
+ },
+ {
+  "id": "8-1",
+  "section": "8 Compliance and Governance",
+  "text": "Identify applicable legal and regulatory requirements (e.g., data protection laws)."
+ },
+ {
+  "id": "8-2",
+  "section": "8 Compliance and Governance",
+  "text": "Maintain security policies and acceptable use policies."
+ },
+ {
+  "id": "8-3",
+  "section": "8 Compliance and Governance",
+  "text": "Conduct periodic security reviews and audits."
+ },
+ {
+  "id": "8-4",
+  "section": "8 Compliance and Governance",
+  "text": "Track and remediate identified risks using a risk register."
+ },
+ {
+  "id": "8-5",
+  "section": "8 Compliance and Governance",
+  "text": "Document change management procedures for security-relevant changes"
+ }
+]

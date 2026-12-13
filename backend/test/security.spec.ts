@@ -1,0 +1,112 @@
+import { chainHash, decrypt, encrypt, firstBroken } from '../src/crypto';
+import { can, passwordProblems, roleDecisionError } from '../src/policy';
+import { csvCell, sniff } from '../src/stock';
+
+beforeAll(() => {
+  process.env.HMAC_KEY = Buffer.alloc(32, 1).toString('base64');
+});
+
+describe('password policy', () => {
+  it('accepts a long mixed password', () => expect(passwordProblems('Tr7!vexed-Otter-lamp')).toEqual([]));
+  it.each(['short1!A', 'alllowercase-123', 'MyPassword-2026!'])('rejects %s', (p) => expect(passwordProblems(p).length).toBeGreaterThan(0));
+  it('rejects personal details', () => expect(passwordProblems('Samuel-2026-xyz!', ['samuel']).length).toBe(1));
+});
+
+describe('role based access', () => {
+  it('keeps least privilege', () => {
+    expect(can('TECHNICIAN', 'stock.move')).toBe(false);
+    expect(can('ADMIN', 'stock.move')).toBe(false);
+    expect(can('ADMIN', 'logs.read')).toBe(false);
+    expect(can('AUDITOR', 'parts.write')).toBe(false);
+    expect(can('STOREKEEPER', 'adjustment.decide')).toBe(false);
+  });
+  const req = { userId: 5, requesterId: 5, fromRole: 'TECHNICIAN' as const, toRole: 'MANAGER' as const };
+  it('blocks self approval', () => expect(roleDecisionError({ id: 5, role: 'AUDITOR' }, req)).toMatch(/cannot decide/));
+  it('needs an auditor for privileged roles', () => expect(roleDecisionError({ id: 1, role: 'ADMIN' }, req)).toMatch(/Auditor/));
+  it('lets the auditor approve', () => expect(roleDecisionError({ id: 2, role: 'AUDITOR' }, req)).toBeNull());
+});
+
+describe('tamper evidence and encryption', () => {
+  const fields = (r: { v: string }) => [r.v];
+  const build = () => {
+    let prev = '';
+    return ['a', 'b', 'c'].map((v) => {
+      const row = { v, prevHash: prev, hash: chainHash(prev, [v]) };
+      prev = row.hash;
+      return row;
+    });
+  };
+  it('accepts an intact chain', () => expect(firstBroken(build(), fields)).toBe(-1));
+  it('detects an edit', () => {
+    const rows = build();
+    rows[1].v = 'x';
+    expect(firstBroken(rows, fields)).toBe(1);
+  });
+  it('detects a deletion', () => {
+    const rows = build();
+    rows.splice(1, 1);
+    expect(firstBroken(rows, fields)).toBe(1);
+  });
+  it('rejects altered ciphertext', () => {
+    const k = Buffer.alloc(32, 2);
+    const c = encrypt(Buffer.from('secret'), k);
+    expect(decrypt(c, k).toString()).toBe('secret');
+    c[c.length - 1] ^= 1;
+    expect(() => decrypt(c, k)).toThrow();
+  });
+});
+
+describe('input and output handling', () => {
+  it('checks upload content, not names', () => {
+    expect(sniff(Buffer.from('%PDF-1.7'))?.ext).toBe('pdf');
+    expect(sniff(Buffer.from('<html><script>'))).toBeNull();
+  });
+  it('neutralises spreadsheet formulas', () => {
+    expect(csvCell('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"');
+    expect(csvCell(-3)).toBe('"-3"');
+  });
+});
+
+describe('offsite catalog', () => {
+  it('reads every page of the listing, so the newest backup is found', async () => {
+    process.env.OFFSITE_ENDPOINT = 'http://offsite.invalid';
+    process.env.OFFSITE_KEY = 'test';
+    process.env.OFFSITE_SECRET = 'test';
+    jest.resetModules();
+    const { S3Client } = require('@aws-sdk/client-s3');
+    const send = jest.spyOn(S3Client.prototype, 'send').mockImplementation((async (command: { input: { ContinuationToken?: string } }) =>
+      command.input.ContinuationToken
+        ? { Contents: [{ Key: '2026-12-02-full.enc.json' }], IsTruncated: false }
+        : { Contents: [{ Key: '2026-11-01-full.enc.json' }], IsTruncated: true, NextContinuationToken: 'next' }) as never);
+    const { latestCatalog } = require('../src/backup-store');
+    expect(await latestCatalog()).toBe('2026-12-02-full.enc.json');
+    expect(send).toHaveBeenCalledTimes(2);
+    send.mockRestore();
+  });
+});
+
+describe('built-in CAPTCHA', () => {
+  const { createHash } = require('node:crypto');
+  const { solves } = require('../src/policy');
+  it('accepts only a number that was actually searched for', () => {
+    let nonce = 0;
+    while (createHash('sha256').update(`salt:${nonce}`).digest().readUInt32BE(0) >>> 24 !== 0) nonce++;
+    expect(solves('salt', String(nonce), 8)).toBe(true);
+    expect(solves('salt', String(nonce), 32)).toBe(false);
+  });
+});
+
+describe('personal data at rest', () => {
+  const { reveal, sealEmail, sealName } = require('../src/crypto');
+  beforeAll(() => {
+    process.env.PII_KEY = Buffer.alloc(32, 7).toString('base64');
+    process.env.HMAC_KEY ??= Buffer.alloc(32, 9).toString('base64');
+  });
+  it('hides names and addresses, and keeps addresses searchable', () => {
+    expect(sealName('Meron Alemu')).not.toContain('Meron');
+    expect(sealName('Meron Alemu')).not.toBe(sealName('Meron Alemu'));
+    expect(sealEmail('a@b.et')).toBe(sealEmail('a@b.et'));
+    expect(reveal(sealEmail('a@b.et'))).toBe('a@b.et');
+    expect(reveal('Erased user')).toBe('Erased user');
+  });
+});

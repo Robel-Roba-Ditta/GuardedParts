@@ -1,0 +1,8 @@
+5.1-1	PASS	unit tests of password, access, integrity and input rules
+5.2-2	PASS	dependency scan: no high or critical finding in shipped packages
+5.2-1	PASS	static analysis (Semgrep) reports no finding
+5.1-3	PASS	no credential in the git history (Gitleaks); secrets are generated per install
+5.3-3,5.3-1	PASS	release to staging: backup proven restorable, then deploy and health check
+5.3-3	PASS	rollback to the previous images
+6.2-2,3-5	PASS	disaster drill: parts table and uploaded files destroyed, all recovered from the offsite copy
+5.2-1	PASS	dynamic scan (OWASP ZAP baseline) reports no failure

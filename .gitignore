@@ -1,0 +1,18 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+certs/
+uploads/
+backups/
+coverage/
+~$*
+Project I.docx
+.scan/
+docs/test-results/*.log
+audit-tmp/demo-totp.json
+audit-tmp/screenshots/

@@ -1,0 +1,174 @@
+name: guardedparts
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/setup.sh}
+      POSTGRES_DB: guardedparts
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      WORKER_DB_PASSWORD: ${WORKER_DB_PASSWORD}
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        mkdir -p /tls && cp /certs/ca.crt /certs/db.crt /certs/db.key /cfg/pg_hba.conf /tls/ && chown -R postgres /tls && chmod 600 /tls/db.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_min_protocol_version=TLSv1.2 -c ssl_cert_file=/tls/db.crt \
+          -c ssl_key_file=/tls/db.key -c ssl_ca_file=/tls/ca.crt -c hba_file=/tls/pg_hba.conf -c summarize_wal=on
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./certs:/certs:ro
+      - ./deploy/pg_hba.conf:/cfg/pg_hba.conf:ro
+      - ./deploy/db-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "guardedparts"]
+      interval: 3s
+      retries: 40
+    networks: [data]
+
+  migrate:
+    image: guardedparts-migrate:${TAG:-latest}
+    build: { context: ./backend, target: migrate }
+    environment:
+      DATABASE_URL: !!str "postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/guardedparts?sslmode=require&sslaccept=strict&sslcert=/app/certs/ca.crt&sslidentity=/app/certs/client.p12&sslpassword=${CLIENT_P12_PASSWORD}"
+      DATA_KEY: ${DATA_KEY}
+      LOG_KEY: ${LOG_KEY}
+      HMAC_KEY: ${HMAC_KEY}
+      PII_KEY: ${PII_KEY:?run scripts/setup.sh}
+      SEED_PASSWORD: ${SEED_PASSWORD}
+      SMTP_HOST: mail
+    command: ["sh", "-c", "npx prisma migrate deploy && npx prisma db execute --file /deploy/grants.sql --schema prisma/schema.prisma && node dist/seed.js"]
+    volumes:
+      - ./certs:/app/certs:ro
+      - ./deploy/grants.sql:/deploy/grants.sql:ro
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [data]
+
+  api:
+    <<: *hardening
+    image: guardedparts-api:${TAG:-latest}
+    build: { context: ./backend, target: api }
+    deploy: { replicas: 2 }
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    environment:
+      DATABASE_URL: !!str "postgresql://gp_app:${APP_DB_PASSWORD}@db:5432/guardedparts?sslmode=require&sslaccept=strict&sslcert=/app/certs/ca.crt&sslidentity=/app/certs/client.p12&sslpassword=${CLIENT_P12_PASSWORD}"
+      APP_ORIGIN: ${APP_ORIGIN}
+      DATA_KEY: ${DATA_KEY}
+      LOG_KEY: ${LOG_KEY}
+      HMAC_KEY: ${HMAC_KEY}
+      PII_KEY: ${PII_KEY}
+      RECAPTCHA_SECRET: ${RECAPTCHA_SECRET}
+      HIBP: ${HIBP}
+      SMTP_HOST: mail
+      UPLOAD_DIR: /data
+      TLS_DIR: /app/certs
+    volumes:
+      - uploads:/data
+      - ./certs/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/client.p12:/app/certs/client.p12:ro
+      - ./certs/api.crt:/app/certs/api.crt:ro
+      - ./certs/api.key:/app/certs/api.key:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [data, front, mailnet]
+
+  worker:
+    <<: *hardening
+    image: guardedparts-worker:${TAG:-latest}
+    build: { context: ./backend, target: worker }
+    cap_drop: [ALL]
+    environment:
+      DATABASE_URL: !!str "postgresql://gp_worker:${WORKER_DB_PASSWORD}@db:5432/guardedparts?sslmode=require&sslaccept=strict&sslcert=/app/certs/ca.crt&sslidentity=/app/certs/client.p12&sslpassword=${CLIENT_P12_PASSWORD}"
+      PGHOST: db
+      PGUSER: gp_worker
+      PGDATABASE: guardedparts
+      PGPASSWORD: ${WORKER_DB_PASSWORD}
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /app/certs/ca.crt
+      PGSSLCERT: /app/certs/client.crt
+      PGSSLKEY: /tmp/client.key
+      HMAC_KEY: ${HMAC_KEY}
+      LOG_KEY: ${LOG_KEY}
+      BACKUP_KEY: ${BACKUP_KEY}
+      PII_KEY: ${PII_KEY}
+      UPLOAD_DIR: /uploads
+      OFFSITE_ENDPOINT: http://offsite:9000
+      OFFSITE_KEY: ${OFFSITE_KEY}
+      OFFSITE_SECRET: ${OFFSITE_SECRET}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-365}
+      SMTP_HOST: mail
+    command: ["sh", "-c", "install -m 600 /app/certs/client.key /tmp/client.key && exec node dist/worker.js"]
+    volumes:
+      - backups:/backups
+      # read only; nocopy leaves the ownership of the volume to the api image
+      - { type: volume, source: uploads, target: /uploads, read_only: true, volume: { nocopy: true } }
+      - ./certs/ca.crt:/app/certs/ca.crt:ro
+      - ./certs/client.crt:/app/certs/client.crt:ro
+      - ./certs/client.key:/app/certs/client.key:ro
+      - ./certs/client.p12:/app/certs/client.p12:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      offsite: { condition: service_started }
+    networks: [data, offsitenet, mailnet]
+
+  # stand-in for the offsite, immutable copy (S3 object lock)
+  offsite:
+    <<: *hardening
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        printf '{"identities":[{"name":"backup","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List"]}]}' "$$S3_KEY" "$$S3_SECRET" > /tmp/s3.json
+        exec weed server -dir=/data -ip=offsite -ip.bind=0.0.0.0 -s3 -s3.port=9000 -s3.config=/tmp/s3.json
+    environment:
+      S3_KEY: ${OFFSITE_KEY}
+      S3_SECRET: ${OFFSITE_SECRET}
+    volumes: [offsite:/data]
+    networks: [offsitenet]
+
+  mail:
+    <<: *hardening
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports: ["127.0.0.1:${MAIL_PORT}:8025"]
+    networks: [mailnet, mailui]
+
+  web:
+    <<: *hardening
+    image: guardedparts-web:${TAG:-latest}
+    build:
+      context: ./frontend
+      args: { VITE_RECAPTCHA_SITE_KEY: "${RECAPTCHA_SITE_KEY}" }
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN}
+      NGINX_ENVSUBST_FILTER: APP_ORIGIN
+    ports:
+      - "127.0.0.1:${HTTPS_PORT}:8443"
+      - "127.0.0.1:${HTTP_PORT}:8080"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./deploy/proxy_api.inc:/etc/nginx/proxy_api.inc:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/web.crt:/certs/web.crt:ro
+      - ./certs/web.key:/certs/web.key:ro
+      - ./certs/proxy.crt:/certs/proxy.crt:ro
+      - ./certs/proxy.key:/certs/proxy.key:ro
+    depends_on: [api]
+    networks: [front]
+
+networks:
+  data: { internal: true }
+  offsitenet: { internal: true }
+  mailnet: { internal: true }
+  mailui: {}
+  front: {}
+
+volumes: { dbdata: {}, uploads: {}, backups: {}, offsite: {} }

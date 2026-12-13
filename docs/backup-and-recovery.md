@@ -1,0 +1,72 @@
+# Backup, disaster recovery and continuity
+
+## Objectives
+
+| System | RPO (data we may lose) | RTO (time to be back) |
+|---|---|---|
+| Database (stock, users, logs) | 1 hour | 2 hours |
+| Uploaded datasheets | 1 hour (copied with every database backup) | 2 hours |
+| Application and configuration | none (in git, secrets kept offline) | 1 hour |
+
+## Schedule (automatic, `backend/src/worker.ts`)
+
+| Job | Frequency |
+|---|---|
+| Full database backup and uploaded files | every 24 hours |
+| Incremental (PostgreSQL 17 `pg_basebackup --incremental`) and uploaded files | every hour |
+| Restore test from the offsite copy | every 7 days |
+| Local disposal | backups older than 14 days (the newest chain is always kept) |
+| Offsite retention lock | 30 days, compliance mode |
+
+Administrators can start any job from the Backups page. Every job and failure is logged; a failure raises a critical alert.
+
+## 3-2-1 and protection
+
+| Copy | Where | Media |
+|---|---|---|
+| 1 | Live database | Database volume |
+| 2 | `backups` volume | File storage |
+| 3 | Object store with object lock (`offsite` service) | S3-compatible object storage |
+
+- Encrypted with AES-256-GCM **before** leaving the worker, so copies are protected at rest and in transit. The database connection used to take the backup is TLS.
+- Only the worker can reach backup storage; only Administrators can start jobs.
+- Each backup records the newest audit entry offsite. The next backup checks it still exists, which exposes entries deleted from the end of the log.
+- The restore test fails if the offsite copy is older than the newest backup.
+- **Limit of this project:** the object store runs on the same computer. For real use, point `OFFSITE_ENDPOINT` to an HTTPS S3 service in another building or cloud region.
+- **Datasheets** are encrypted by the application, copied with every backup, encrypted again with the backup key, and restored by the same script.
+
+## Disaster recovery procedure
+
+Use when the database is lost, corrupted or encrypted by an attacker.
+
+1. Declare the incident (`incident-response.md`).
+2. Make sure `.env` and `certs/` are present (from the sealed offline copy if the computer is new).
+3. Run `bash scripts/restore.sh` (for staging: `bash scripts/restore.sh .env.staging guardedparts-staging`). It first rebuilds from the offsite copy into a separate volume, so a failed restore changes nothing; only then does it stop the application, keep the damaged data in a time-stamped volume, switch and start again.
+4. Sign in as Auditor and press *Check integrity*. As Store Manager, spot-check stock counts.
+5. Re-enter movements made after the restore point from paper slips.
+6. Record the time taken and compare with the RTO.
+
+A release that changes how data is stored is undone by restoring the backup `scripts/deploy.sh` takes first, not by rolling back the program alone.
+
+## Test record
+
+| Date | Test | Result |
+|---|---|---|
+| 8 December 2026 | Restore test from the offsite copy (`tests/e2e.mjs`) | Passed |
+| 8 December 2026 | Recovery drill on staging: parts table and uploaded files destroyed (`tests/ops.sh`) | Passed. All 7 parts, 8 stock entries, 7 users and 1 file recovered in 36 seconds, within the 2 hour RTO. Small demonstration data set |
+| 8 December 2026 | Release and rollback on staging | Passed |
+
+## Redundancy
+
+Two application instances run behind the proxy and either can serve all requests. A restarted instance rejoins within about 10 seconds; if the other stops inside that window, some requests fail. 
+**Where redundancy is required.** The application tier is redundant because a failed or restarting instance must not stop work. The database, proxy and host are not: the 2 hour RTO is met by restoring from backup, so a standby is not required at this scale. This holds only while the offsite copy survives the loss of the host, which means it must be on separate hardware in real use. Add a standby database and a second host if the RTO ever drops below the time a restore takes.
+
+## Secure disposal of media
+
+| Item | Method |
+|---|---|
+| Expired local backup files | Overwritten with random data, then deleted (automatic) |
+| Offsite objects | Removed by lifecycle after the lock ends; they are encrypted, so destroying `BACKUP_KEY` makes all copies unreadable (crypto-shredding) |
+| SSD or flash media | Overwriting is not reliable: use the manufacturer's secure erase, then physically destroy if confidential data was stored |
+| Magnetic disks | Full overwrite or degauss, then destroy |
+| Record | Date, serial number, method, person, witness |

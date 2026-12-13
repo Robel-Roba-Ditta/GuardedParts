@@ -1,0 +1,67 @@
+[
+  {
+    "name": "Security headers & HTTP->HTTPS redirect",
+    "ok": true,
+    "detail": "HSTS, CSP, nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer verified; HTTP->HTTPS 301"
+  },
+  {
+    "name": "TLS versions (1.3 preferred, 1.2 supported, <=1.1 refused)",
+    "ok": true,
+    "detail": "default=TLSv1.3 (TLS_AES_256_GCM_SHA384), tls12=TLSv1.2 (ECDHE-RSA-AES128-GCM-SHA256), tls11_refused=true"
+  },
+  {
+    "name": "All non-public routes reject anonymous requests (401)",
+    "ok": true,
+    "detail": "45 non-public routes returned 401 anonymously"
+  },
+  {
+    "name": "Registration rejects missing/forged CAPTCHA & invalid fields; verify-email rejects invalid token",
+    "ok": true,
+    "detail": "challenge issued; missing/forged CAPTCHA & extra role rejected (400); invalid email token rejected (400)"
+  },
+  {
+    "name": "Cookies, Session Fixation, MFA gate, TOTP single-use, Backup code single-use & step-up denial",
+    "ok": true,
+    "detail": "Cookie flags, fixation protection, MFA-only pre-session, TOTP replay rejection, single-use backup code & STEP_UP block verified"
+  },
+  {
+    "name": "CSRF protection, Refresh rotation + reuse detection, Logout revocation",
+    "ok": true,
+    "detail": "CSRF & Origin blocks (403), refresh rotation, reuse detection kills session, logout revokes verified"
+  },
+  {
+    "name": "Profile update, Password policy (incl. HIBP), Password change & Forgot/Reset flow",
+    "ok": true,
+    "detail": "Profile update, 12+ complexity/common/personal/HIBP rejections, password change + session revocation, email+TOTP reset verified"
+  },
+  {
+    "name": "MFA recovery requires password + email verification, resets MFA & revokes sessions",
+    "ok": true,
+    "detail": "MFA recovery required password + email link, reset MFA, killed sessions, and re-enrolled cleanly"
+  },
+  {
+    "name": "Account lockout after 5 failures, alert + mail, and Admin unlock",
+    "ok": true,
+    "detail": "5 failures locked account; valid password refused while locked; lockout email + alert sent; admin unlock restored access"
+  },
+  {
+    "name": "RBAC least privilege across all 5 roles & separation of duties & access review",
+    "ok": true,
+    "detail": "All 5 roles least-privilege 403s, Admin->Auditor disable refusal, SoD self-approval block, privileged Auditor-only gate & review revocation verified"
+  },
+  {
+    "name": "SQLi, XSS/CSV safety, Upload allow-list, Body size limit (413), Generic 400 error",
+    "ok": true,
+    "detail": "SQLi handled safely, CSV formula neutralized, HTML-as-PNG & >2MB rejected, path-traversal filename sanitized to server-chosen name"
+  },
+  {
+    "name": "Audit log completeness, integrity verify, Auditor-only restriction, alerts & Mailpit alert emails",
+    "ok": true,
+    "detail": "verified=258 intact=true; alertTypes=privilege-escalation,unusual-access,failed-logins,mfa-reset,token-reuse; auditorMailCount=5"
+  },
+  {
+    "name": "Admin-only backup queue (full & restore-test) succeeds and logs",
+    "ok": true,
+    "detail": "full=2026-12-13T05-43-39-183Z-full.enc (offsite=true); restore-test=\"Restored 1 backup(s): 5 parts, 4 stock entries, 268 log entries, 1 uploaded file(s)\""
+  }
+]

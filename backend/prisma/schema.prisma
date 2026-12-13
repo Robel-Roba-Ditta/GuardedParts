@@ -1,0 +1,244 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  TECHNICIAN
+  STOREKEEPER
+  MANAGER
+  ADMIN
+  AUDITOR
+}
+
+enum Status {
+  PENDING
+  APPROVED
+  DECLINED
+  ISSUED
+}
+
+enum Kind {
+  RECEIVE
+  ISSUE
+  RETURN
+  ADJUST
+}
+
+// Data classification of every table is recorded in docs/data-classification.md
+model User {
+  id             Int       @id @default(autoincrement())
+  username       String    @unique
+  email          String    @unique
+  fullName       String
+  passwordHash   String
+  role           Role      @default(TECHNICIAN)
+  active         Boolean   @default(true)
+  emailVerified  Boolean   @default(false)
+  totpSecret     String?   // AES-256-GCM
+  totpEnabled    Boolean   @default(false)
+  totpLastStep   Int       @default(0)
+  failedLogins   Int       @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  roleReviewedAt DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+
+  sessions    Session[]
+  tokens      EmailToken[]
+  backupCodes BackupCode[]
+  passkeys    Passkey[]
+}
+
+model Session {
+  id            String    @id @default(uuid())
+  userId        Int
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessHash    String    @unique
+  refreshHash   String    @unique
+  usedRefresh   String[]  @default([])
+  csrf          String
+  mfaDone       Boolean   @default(false)
+  mfaAt         DateTime?
+  challenge     String?
+  ip            String
+  userAgent     String
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  accessExpires DateTime
+  expiresAt     DateTime
+  revokedAt     DateTime?
+}
+
+model EmailToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   String    // verify | reset | mfa-reset
+  hash      String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+}
+
+model BackupCode {
+  id     Int       @id @default(autoincrement())
+  userId Int
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hash   String
+  usedAt DateTime?
+}
+
+model Passkey {
+  id           String   @id
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey    Bytes
+  counter      Int
+  createdAt    DateTime @default(now())
+}
+
+model RateHit {
+  id  Int      @id @default(autoincrement())
+  key String
+  at  DateTime @default(now())
+
+  @@index([key, at])
+}
+
+model RoleRequest {
+  id          Int       @id @default(autoincrement())
+  userId      Int // whose role changes
+  requesterId Int
+  fromRole    Role
+  toRole      Role
+  reason      String
+  status      Status    @default(PENDING)
+  deciderId   Int?
+  decisionNote String?
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+}
+
+model Supplier {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  phone String @default("")
+  parts Part[]
+}
+
+model Part {
+  id           Int      @id @default(autoincrement())
+  partNumber   String   @unique
+  name         String
+  category     String
+  unit         String
+  price        Decimal  @db.Decimal(12, 2)
+  location     String
+  reorderLevel Int
+  stock        Int      @default(0)
+  supplierId   Int?
+  supplier     Supplier? @relation(fields: [supplierId], references: [id])
+  fileName     String?
+  fileMime     String?
+  archived     Boolean  @default(false)
+}
+
+// Append-only (enforced by database triggers) and hash chained
+model StockEntry {
+  id        Int      @id @default(autoincrement())
+  partId    Int
+  kind      Kind
+  delta     Int
+  balance   Int
+  note      String
+  reference String
+  userId    Int
+  username  String
+  at        DateTime
+  prevHash  String
+  hash      String
+
+  @@index([partId, id])
+}
+
+model PartRequest {
+  id          Int       @id @default(autoincrement())
+  partId      Int
+  quantity    Int
+  purpose     String
+  requesterId Int
+  status      Status    @default(PENDING)
+  deciderId   Int?
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+}
+
+model Adjustment {
+  id          Int       @id @default(autoincrement())
+  partId      Int
+  delta       Int
+  reason      String
+  requesterId Int
+  status      Status    @default(PENDING)
+  deciderId   Int?
+  createdAt   DateTime  @default(now())
+  decidedAt   DateTime?
+}
+
+// Append-only; detail is encrypted; hash chained
+model AuditLog {
+  id       Int      @id @default(autoincrement())
+  at       DateTime
+  category String // auth | access | data | admin | system | backup
+  action   String
+  result   String
+  username String
+  ip       String
+  detail   String
+  prevHash String
+  hash     String
+
+  @@index([at])
+  @@index([category, action])
+}
+
+// Keyed hashes of erased usernames, which may never be registered again
+model RetiredName {
+  hash String @id
+}
+
+// Remembers the newest purged entry so the chain stays verifiable after retention
+model ChainAnchor {
+  id   Int    @id
+  hash String
+}
+
+model Alert {
+  id             Int       @id @default(autoincrement())
+  at             DateTime  @default(now())
+  type           String
+  severity       String
+  message        String
+  acknowledgedBy String?
+  acknowledgedAt DateTime?
+  escalatedAt    DateTime?
+}
+
+model BackupRun {
+  id          Int       @id @default(autoincrement())
+  type        String // full | incremental | restore-test
+  status      String    @default("queued") // queued | running | ok | failed | disposed
+  parentId    Int?
+  file        String?
+  sha256      String?
+  size        Int?
+  offsite     Boolean   @default(false)
+  message     String    @default("")
+  requestedBy String    @default("schedule")
+  createdAt   DateTime  @default(now())
+  finishedAt  DateTime?
+}
