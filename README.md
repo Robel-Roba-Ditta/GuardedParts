@@ -52,6 +52,7 @@ design/     early clickable mockup
 | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET` | Optional reCAPTCHA v3 keys. Without them registration uses the built-in check. Add them and rebuild |
 | `PII_KEY` | Encrypts names and email addresses. `scripts/setup.sh` adds it to an older `.env` |
 | `HIBP`, `HIBP_FAIL_MODE` | `HIBP=off` skips online HIBP lookup; `HIBP_FAIL_MODE=fallback` (default) enforces the bundled top-100k breached list + warns when HIBP is unreachable, or `closed` rejects during HIBP outages |
+| `TRUSTED_PROXY_CIDR`, `TRUSTED_API_PROXIES` | Trusted upstream reverse-proxy CIDRs for `X-Forwarded-For` (`127.0.0.1` in Nginx and internal Docker subnets in API by default); Docker Desktop NAT on Windows still translates host traffic to `172.20.0.1`, compensated by per-account throttling |
 | `BACKUP_KEEP_DAYS`, `LOG_RETENTION_DAYS` | retention (defaults 14 and 365) |
 
 Keep an offline copy of `.env` and `certs/`. Without `BACKUP_KEY` the backups cannot be read.

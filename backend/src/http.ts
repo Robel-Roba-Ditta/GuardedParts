@@ -36,7 +36,44 @@ export function parse<T extends z.ZodTypeAny>(schema: T, value: unknown): z.infe
 }
 
 export const idParam = (v: string) => parse(z.coerce.number().int().positive(), v);
-export const clientIp = (req: Request) => req.ip ?? '';
+
+export function normalizeIp(raw: string): string {
+  return raw.trim().replace(/^::ffff:/i, '').slice(0, 64);
+}
+
+function ipv4Int(ip: string): number | null {
+  const parts = ip.split('.');
+  if (parts.length !== 4) return null;
+  let n = 0;
+  for (const p of parts) {
+    if (!/^\d{1,3}$/.test(p)) return null;
+    const v = Number(p);
+    if (v > 255) return null;
+    n = (n * 256) + v;
+  }
+  return n >>> 0;
+}
+
+export function isIpInCidrs(rawIp: string, cidrs: string[]): boolean {
+  const ip = normalizeIp(rawIp);
+  const target = ipv4Int(ip);
+  for (const entry of cidrs) {
+    const [base, prefixStr] = entry.split('/');
+    const b = normalizeIp(base);
+    if (prefixStr === undefined) {
+      if (ip === b) return true;
+      continue;
+    }
+    const prefix = Number(prefixStr);
+    const baseInt = ipv4Int(b);
+    if (target === null || baseInt === null || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) continue;
+    const mask = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0;
+    if ((target & mask) === (baseInt & mask)) return true;
+  }
+  return false;
+}
+
+export const clientIp = (req: Request) => normalizeIp(req.ip ?? '');
 
 @Injectable()
 export class RateLimiter {

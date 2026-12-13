@@ -10,7 +10,7 @@ import { AdminController } from './admin';
 import { AccountController, AuthController } from './auth';
 import { Audit, Db, Mailer } from './core';
 import { key, sha256 } from './crypto';
-import { ErrorFilter, Guard, Public, RateLimiter, Sessions } from './http';
+import { ErrorFilter, Guard, Public, RateLimiter, Sessions, isIpInCidrs } from './http';
 import { PERMISSIONS } from './policy';
 import { StockController } from './stock';
 
@@ -69,7 +69,9 @@ async function bootstrap() {
     : undefined;
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, httpsOptions });
   app.setGlobalPrefix('api');
-  app.set('trust proxy', 1);
+  const trustedProxies = (process.env.TRUSTED_API_PROXIES ?? '172.16.0.0/12,10.0.0.0/8,192.168.0.0/16')
+    .split(',').map((s) => s.trim()).filter(Boolean);
+  app.set('trust proxy', (ip: string) => isIpInCidrs(ip, trustedProxies));
   app.useBodyParser('json', { limit: '100kb' });
   app.use(cookieParser());
   app.use(helmet({

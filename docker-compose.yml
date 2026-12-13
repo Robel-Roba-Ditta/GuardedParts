@@ -73,6 +73,7 @@ services:
       RECAPTCHA_SECRET: ${RECAPTCHA_SECRET}
       HIBP: ${HIBP}
       HIBP_FAIL_MODE: ${HIBP_FAIL_MODE:-fallback}
+      TRUSTED_API_PROXIES: ${TRUSTED_API_PROXIES:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
       SMTP_HOST: mail
       UPLOAD_DIR: /data
       TLS_DIR: /app/certs
@@ -174,7 +175,8 @@ services:
       - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
     environment:
       APP_ORIGIN: ${APP_ORIGIN}
-      NGINX_ENVSUBST_FILTER: APP_ORIGIN
+      TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-127.0.0.1}
+      NGINX_ENVSUBST_FILTER: APP_ORIGIN|TRUSTED_PROXY_CIDR
     ports:
       - "127.0.0.1:${HTTPS_PORT}:8443"
       - "127.0.0.1:${HTTP_PORT}:8080"

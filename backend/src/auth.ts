@@ -225,6 +225,7 @@ export class AuthController {
     await this.limiter.hit(`register-try:${clientIp(req)}`, 30, 15 * 60_000);
     await assertHuman(d.captcha, 'register', clientIp(req), this.limiter);
     await assertGoodPassword(d.password, [d.username, d.email.split('@')[0], ...d.fullName.split(' ')]);
+    await this.limiter.hit(`register-user:${hmac(d.email)}`, 3, 3_600_000);
     await this.limiter.hit(`register:${clientIp(req)}`, 5, 3_600_000);
     const passwordHash = await hashPassword(d.password);
     const byEmail = await this.db.user.findUnique({ where: { email: sealEmail(d.email) } });
@@ -272,16 +273,22 @@ export class AuthController {
   async login(@Body() body: unknown, @Request() req: Req, @Res({ passthrough: true }) res: Response) {
     const d = parse(z.object({ username: z.string().max(64), password }).strict(), body);
     const ip = clientIp(req);
+    const uname = d.username.trim().toLowerCase().slice(0, 64);
+    await this.limiter.hit(`login-user:${uname}`, 10, 15 * 60_000, false);
     await this.limiter.hit(`login:${ip}`, 20, 15 * 60_000);
-    const user = await this.db.user.findUnique({ where: { username: d.username.toLowerCase() } });
+    const user = await this.db.user.findUnique({ where: { username: uname } });
     const wrong = fail(401, 'Wrong username or password, or the account is temporarily locked.');
     if (!user) {
       await verifyPassword(await this.dummyHash(), d.password); // keep response time similar for unknown users
-      await this.audit.record({ category: 'auth', action: 'login', result: 'failed', username: d.username.slice(0, 32), ip });
+      await this.audit.record({ category: 'auth', action: 'login', result: 'failed', username: uname.slice(0, 32), ip });
+      await this.limiter.hit(`login-user:${uname}`, 10, 15 * 60_000, true).catch(() => undefined);
       throw wrong;
     }
     const valid = await verifyPassword(user.passwordHash, d.password);
-    if (!(await this.attempt(user, ip, 'login', false, async () => valid))) throw wrong;
+    if (!(await this.attempt(user, ip, 'login', false, async () => valid))) {
+      await this.limiter.hit(`login-user:${uname}`, 10, 15 * 60_000, true).catch(() => undefined);
+      throw wrong;
+    }
     if (!user.active) {
       await this.audit.record({ category: 'auth', action: 'login', result: 'denied', username: user.username, ip, detail: { reason: 'disabled' } });
       throw wrong;
@@ -377,8 +384,10 @@ export class AuthController {
   @Public() @Post('mfa/recover')
   async recoverMfa(@Body() body: unknown, @Request() req: Req) {
     const d = parse(z.object({ username: z.string().max(64), password }).strict(), body);
-    await this.limiter.hit(`recover:${clientIp(req)}`, 5, 3_600_000);
-    const user = await this.db.user.findUnique({ where: { username: d.username.toLowerCase() } });
+    const uname = d.username.trim().toLowerCase().slice(0, 64);
+    await this.limiter.hit(`recover-user:${uname}`, 5, 3_600_000);
+    await this.limiter.hit(`recover:${clientIp(req)}`, 15, 3_600_000);
+    const user = await this.db.user.findUnique({ where: { username: uname } });
     if (user && (await this.attempt(user, clientIp(req), 'mfa.recover', false, () => verifyPassword(user.passwordHash, d.password))))
       await this.sendToken(user, 'mfa-reset', 'mfa-reset', 'Reset your GuardedParts two-step sign-in');
     return { message: 'If the details are right, a reset link is on its way to your email.' };
@@ -403,7 +412,8 @@ export class AuthController {
   @Public() @Post('password/forgot')
   async forgot(@Body() body: unknown, @Request() req: Req) {
     const d = parse(z.object({ email }).strict(), body);
-    await this.limiter.hit(`forgot:${clientIp(req)}`, 5, 3_600_000);
+    await this.limiter.hit(`forgot-user:${hmac(d.email)}`, 5, 3_600_000);
+    await this.limiter.hit(`forgot:${clientIp(req)}`, 15, 3_600_000);
     const user = await this.db.user.findUnique({ where: { email: sealEmail(d.email) } });
     if (user?.emailVerified) await this.sendToken(user, 'reset', 'reset', 'Reset your GuardedParts password');
     return { message: 'If that email has an account, a reset link is on its way.' };

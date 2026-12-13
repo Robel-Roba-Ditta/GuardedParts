@@ -206,3 +206,15 @@ describe('offline breached-password fallback', () => {
     }
   });
 });
+
+describe('trusted proxy IP matching', () => {
+  const { isIpInCidrs, normalizeIp } = require('../src/http');
+  it('accepts only configured internal proxy CIDRs and strips ::ffff: prefix', () => {
+    const cidrs = ['172.16.0.0/12', '10.0.0.0/8'];
+    expect(normalizeIp('::ffff:172.20.0.4')).toBe('172.20.0.4');
+    expect(isIpInCidrs('::ffff:172.20.0.4', cidrs)).toBe(true);
+    expect(isIpInCidrs('10.1.2.3', cidrs)).toBe(true);
+    expect(isIpInCidrs('127.0.0.1', cidrs)).toBe(false);
+    expect(isIpInCidrs('198.51.100.22', cidrs)).toBe(false);
+  });
+});
