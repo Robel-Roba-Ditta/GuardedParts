@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, Logger, Param, Post, Put, Req as Request, Res } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import {
+  type AuthenticationResponseJSON, type RegistrationResponseJSON,
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import argon2 from 'argon2';
@@ -33,6 +34,34 @@ const email = z.string().email().max(120).transform((s) => s.toLowerCase());
 const fullName = z.string().trim().min(2).max(80).regex(/^[\p{L}\p{M} .'-]+$/u, 'letters and spaces only');
 const password = z.string().min(1).max(128);
 const code = z.string().trim().min(6).max(20);
+const b64u = z.string().min(1).max(8192).regex(/^[A-Za-z0-9_-]+=*$/, 'invalid base64url');
+const webauthnBase = {
+  id: b64u,
+  rawId: b64u,
+  type: z.literal('public-key'),
+  authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
+  clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
+};
+const passkeyRegSchema = z.object({
+  ...webauthnBase,
+  response: z.object({
+    clientDataJSON: b64u,
+    attestationObject: b64u,
+    authenticatorData: b64u.optional(),
+    transports: z.array(z.string().max(40)).max(10).optional(),
+    publicKeyAlgorithm: z.number().int().optional(),
+    publicKey: b64u.optional(),
+  }).strict(),
+}).strict();
+const passkeyAuthSchema = z.object({
+  ...webauthnBase,
+  response: z.object({
+    clientDataJSON: b64u,
+    authenticatorData: b64u,
+    signature: b64u,
+    userHandle: b64u.nullable().optional(),
+  }).strict(),
+}).strict();
 
 /** Have I Been Pwned range API: only the first five characters of the SHA-1 leave the server. */
 async function breached(pw: string): Promise<boolean> {
@@ -433,9 +462,10 @@ export class AuthController {
   }
 
   @StepUp() @Post('passkey/register')
-  async registerPasskey(@Body() body: any, @Request() req: Req) {
+  async registerPasskey(@Body() body: unknown, @Request() req: Req) {
+    const d = parse(passkeyRegSchema, body) as unknown as RegistrationResponseJSON;
     const v = await verifyRegistrationResponse({
-      response: body, expectedChallenge: req.session.challenge ?? '', expectedOrigin: origin(), expectedRPID: rpID(),
+      response: d, expectedChallenge: req.session.challenge ?? '', expectedOrigin: origin(), expectedRPID: rpID(),
       requireUserVerification: true,
     }).catch(() => null);
     if (!v?.verified || !v.registrationInfo) throw fail(400, 'The device could not be registered.');
@@ -455,11 +485,12 @@ export class AuthController {
   }
 
   @BeforeMfa() @Post('passkey/verify')
-  async authVerify(@Body() body: any, @Request() req: Req, @Res({ passthrough: true }) res: Response) {
+  async authVerify(@Body() body: unknown, @Request() req: Req, @Res({ passthrough: true }) res: Response) {
+    const d = parse(passkeyAuthSchema, body);
     await this.limiter.hit(`mfa:${req.user.id}`, 10, 15 * 60_000);
-    const k = await this.db.passkey.findFirst({ where: { id: String(body?.id), userId: req.user.id } });
+    const k = await this.db.passkey.findFirst({ where: { id: d.id, userId: req.user.id } });
     const v = k && await verifyAuthenticationResponse({
-      response: body, expectedChallenge: req.session.challenge ?? '', expectedOrigin: origin(), expectedRPID: rpID(),
+      response: d as unknown as AuthenticationResponseJSON, expectedChallenge: req.session.challenge ?? '', expectedOrigin: origin(), expectedRPID: rpID(),
       credential: { id: k.id, publicKey: new Uint8Array(k.publicKey), counter: k.counter }, requireUserVerification: true,
     }).catch(() => null);
     const matched = !!k && !!v && v.verified;

@@ -238,7 +238,8 @@ export class StockController {
   }
 
   @Allow('reports.read') @Get('reports/stock.csv')
-  async report(@Query('kind') kind: string, @Request() req: Req, @Res() res: Response) {
+  async report(@Query() query: unknown, @Request() req: Req, @Res() res: Response) {
+    const { kind } = parse(z.object({ kind: z.enum(['stock', 'movements']).default('stock') }).strict(), query);
     let rows: unknown[][];
     if (kind === 'movements') {
       const parts = new Map((await this.db.part.findMany()).map((p) => [p.id, p.partNumber]));

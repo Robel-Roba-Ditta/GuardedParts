@@ -113,7 +113,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 4.1-1 | Validate all input on the server side (never rely on client-side validation alone). | zod strict schemas on every body; stock cannot go negative | server rejects bad values, unknown fields and impossible stock | Tested |
+| 4.1-1 | Validate all input on the server side (never rely on client-side validation alone). | zod strict schemas on every body, WebAuthn register/verify payloads, and reports query `kind`; stock cannot go negative | server rejects bad values, unknown fields, malformed WebAuthn/query inputs (`test_stage1_5_validation.mjs`) and impossible stock | Tested |
 | 4.1-2 | Use parameterized queries to prevent SQL injection. | Prisma parameterised queries only | SQL injection strings are treated as data | Tested |
 | 4.1-3 | Apply output encoding to prevent cross-site scripting (XSS). | React escaping, CSP, CSV formula guard | markup is returned as inert JSON and spreadsheet formulas are neutralised; script in a part name is shown as text and never runs | Tested |
 | 4.1-4 | Enforce allow-lists for file uploads (type, size, content). | PNG/JPEG/PDF by content, 2 MB, server-chosen name (stock.ts) | uploads are allow-listed by content and size | Tested |

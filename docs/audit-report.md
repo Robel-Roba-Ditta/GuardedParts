@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 61 | 71.8% |
-| **Partial** | 22 | 25.9% |
+| **Implemented** | 62 | 72.9% |
+| **Partial** | 21 | 24.7% |
 | **Not verifiable** | 2 | 2.4% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -38,7 +38,7 @@ However, the audit uncovered **2 functional/security bugs in `auth.ts`**, **seve
 - **6.1-3 (IR contact lists & escalation paths):** *Confirmed Partial.* `docs/incident-response.md:15-26` uses demo accounts and `"to be filled"` placeholders with no phone numbers.
 - **6.2-3 (Redundant infrastructure):** *Confirmed Partial.* Only `api` has `replicas: 2` (`docker-compose.yml:57`); `db`, `web`, `worker`, `offsite`, and host are single points of failure.
 - **8-1 (Legal/regulatory requirements):** *Confirmed Partial.* `docs/compliance.md:5` notes Proclamations 1321/2024 and 958/2016 are secondary-source summaries not checked against the official Negarit Gazette.
-- **Additional findings discovered during live/static audit:** `1.2-2` (live end-to-end activation blocked from automated execution by PoW CAPTCHA gate), `1.3-5` (password change rate limit bug), `1.3-6` (Docker Desktop NAT collapses all IPs to `172.20.0.1`), `1.5-3` (`mfa/reset` fails to reset `totpLastStep`), `2.5-2` (alerts mail only to Mailpit), `4.1-1` (WebAuthn endpoints bypass Zod `parse()`), `5.1-3` & `5.3-2` & `8-5` (`.git` missing from this workspace copy), `5.2-1` (passive ZAP Medium CSP `style-src 'unsafe-inline'` & `ops.sh` fails without `.git`), `6.3-2` & `8-3` (scheduled campaigns/audits not yet executed in real operations).
+- **Additional findings discovered during live/static audit:** `1.2-2` (live end-to-end activation blocked from automated execution by PoW CAPTCHA gate), `1.3-5` (resolved Stage 1.2: password change rate limit bug), `1.3-6` (Docker Desktop NAT collapses all IPs to `172.20.0.1`), `1.5-3` (resolved Stage 1.1: `mfa/reset` `totpLastStep`), `2.5-2` (alerts mail only to Mailpit), `4.1-1` (resolved Stage 1.5: WebAuthn + `stock.csv` `kind` Zod schemas), `5.1-3` & `5.3-2` & `8-5` (`.git` missing from this workspace copy), `5.2-1` (passive ZAP Medium CSP `style-src 'unsafe-inline'` & `ops.sh` fails without `.git`), `6.3-2` & `8-3` (scheduled campaigns/audits not yet executed in real operations).
 
 ---
 
@@ -107,10 +107,10 @@ However, the audit uncovered **2 functional/security bugs in `auth.ts`**, **seve
 5. **Defect — Missing S3 lifecycle policy on offsite bucket (`backend/src/backup-store.ts:43-53` vs `docs/backup-and-recovery.md:69`):** Live `GetBucketLifecycleConfiguration` returned `NoSuchLifecycleConfiguration`; expired offsite backups are never auto-deleted after the 30-day lock.
 6. **Defect — `web` container runs as `root` (`frontend/Dockerfile:10-11`, `docker-compose.yml:144-165`):** `api` (`uid=1000`, `read_only: true`, `cap_drop: [ALL]`) and `worker` (`uid=999`, `cap_drop: [ALL]`) are hardened, whereas `web` runs as `uid=0` without `cap_drop` or `read_only`.
 7. **Defect — Docker Desktop NAT collapses all client IPs (`deploy/proxy_api.inc:15`, `backend/src/main.ts:72`):** Behind Docker Desktop on Windows, `$remote_addr` is `172.20.0.1` for every host user, making `login:172.20.0.1` and `api:172.20.0.1` global across all users.
-8. **Defect — WebAuthn endpoints omit Zod `parse()` (`backend/src/auth.ts:421,443`):** `passkey/register` and `passkey/verify` accept `@Body() body: any` instead of a strict Zod schema.
+8. **Resolved (Stage 1.5) — WebAuthn & report query Zod validation (`backend/src/auth.ts:464-489`, `backend/src/stock.ts:240-243`):** `passkey/register`, `passkey/verify`, and `GET /api/reports/stock.csv` `kind` query parameter now validate with strict Zod `parse()`, rejecting malformed payloads and invalid `kind` values with `400` (`audit-tmp/test_stage1_5_validation.mjs`).
 9. **Defect — `README.md:61` test command & missing `.git`:** `npm test` fails on a fresh checkout until `npx prisma generate` runs; `.git` is absent from this directory, breaking `tests/ops.sh` (`git ls-files`, `gitleaks git`) and contradicting claims of local git commit history.
 10. **Operational caveat — Single Auditor lock-in (`backend/src/admin.ts:49-52`, `backend/src/policy.ts:44-45`):** Only one `AUDITOR` is seeded; since Admins cannot disable Auditors or approve privileged changes, losing the sole Auditor blocks privileged role changes.
-11. **Minor code notes:** Unused `Part.archived` field (`backend/prisma/schema.prisma:147`), unused `process.env.CAPTCHA` in config fingerprint (`backend/src/main.ts:37`), unvalidated `kind` query param on `reports/stock.csv` (`backend/src/stock.ts:241`), and `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without requiring `X-CSRF-Token` (`backend/src/http.ts:126-128`).
+11. **Minor code notes:** Unused `Part.archived` field (`backend/prisma/schema.prisma:147`), unused `process.env.CAPTCHA` in config fingerprint (`backend/src/main.ts:37`), and `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without requiring `X-CSRF-Token` (`backend/src/http.ts:126-128`).
 
 ### 4.2 Controller Route & Authorization Inventory (All 56 Routes)
 Global `Guard` (`APP_GUARD`, `backend/src/main.ts:55`, `backend/src/http.ts:117-172`) enforces rate limit (`600/m`), `Origin` check on unsafe methods, session + `IDLE_MS` + `ACCESS_MS` + `ABSOLUTE_MS`, `X-CSRF-Token`, `mfaDone` (unless `@Public()` or `@BeforeMfa()`), `@Allow(perm)`, and `@StepUp()`.
@@ -134,9 +134,9 @@ Global `Guard` (`APP_GUARD`, `backend/src/main.ts:55`, `backend/src/http.ts:117-
 | `AuthController` (`auth.ts:373`) | `POST /api/auth/refresh` | `@Public()` (uses `__Secure-refresh` cookie + `Origin`) | Cookie lookup |
 | `AuthController` (`auth.ts:400`) | `POST /api/auth/logout` | `@BeforeMfa()` | None |
 | `AuthController` (`auth.ts:410`) | `POST /api/auth/passkey/register-options` | Authenticated + MFA | None |
-| `AuthController` (`auth.ts:420`) | `POST /api/auth/passkey/register` | Authenticated + MFA + `@StepUp()` | **Missing Zod `parse()`** (`body: any`) |
-| `AuthController` (`auth.ts:433`) | `POST /api/auth/passkey/options` | `@BeforeMfa()` | None |
-| `AuthController` (`auth.ts:442`) | `POST /api/auth/passkey/verify` | `@BeforeMfa()`, `mfa` 10/15m | **Missing Zod `parse()`** (`body: any`) |
+| `AuthController` (`auth.ts:464`) | `POST /api/auth/passkey/register` | Authenticated + MFA + `@StepUp()` | `passkeyRegSchema.strict()` (`parse()`) |
+| `AuthController` (`auth.ts:478`) | `POST /api/auth/passkey/options` | `@BeforeMfa()` | None |
+| `AuthController` (`auth.ts:487`) | `POST /api/auth/passkey/verify` | `@BeforeMfa()`, `mfa` 10/15m | `passkeyAuthSchema.strict()` (`parse()`) |
 | `AccountController` (`auth.ts:464`) | `GET /api/account` | Authenticated + MFA | None |
 | `AccountController` (`auth.ts:478`) | `PUT /api/account/profile` | Authenticated + MFA | `z.object({ fullName }).strict()` |
 | `AccountController` (`auth.ts:486`) | `PUT /api/account/password` | Authenticated + MFA + `@StepUp()`, `password` 5/15m | `z.object({ current, next }).strict()` |
@@ -155,7 +155,7 @@ Global `Guard` (`APP_GUARD`, `backend/src/main.ts:55`, `backend/src/http.ts:117-
 | `StockController` (`stock.ts:205`) | `GET /api/adjustments` | `@Allow('adjustments.read')` | None |
 | `StockController` (`stock.ts:213`) | `POST /api/adjustments` | `@Allow('adjustment.request')` | `z.object(...).strict()` |
 | `StockController` (`stock.ts:224`) | `POST /api/adjustments/:id/decision` | `@Allow('adjustment.decide')` (`requesterId != user.id`) | `idParam(id)` + `z.object(...).strict()` |
-| `StockController` (`stock.ts:240`) | `GET /api/reports/stock.csv` | `@Allow('reports.read')` | Query `kind` unchecked (defaults to stock) |
+| `StockController` (`stock.ts:240`) | `GET /api/reports/stock.csv` | `@Allow('reports.read')` | `z.object({ kind: z.enum(['stock', 'movements']).default('stock') }).strict()` |
 | `AdminController` (`admin.ts:18`) | `GET /api/users` | `@Allow('users.read')` | None |
 | `AdminController` (`admin.ts:35`) | `POST /api/users/:id/unlock` | `@Allow('users.manage')` + `@StepUp()` | `idParam(id)` |
 | `AdminController` (`admin.ts:42`) | `POST /api/users/:id/active` | `@Allow('users.manage')` + `@StepUp()` | `idParam(id)` + `z.object({ active }).strict()` |
@@ -253,7 +253,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 | 3-5 | Restoration testing: Periodically test backup restoration to verify integrity and recoverability. | Implemented | `backend/src/worker.ts:70-90,115`, `scripts/restore.sh`, Phase 2 live `restore-test` (`5 parts, 4 stock entries, 268 log entries, 1 file`) | None | — |
 | 3-6 | Audit logging: Log all backup and restore operations. | Implemented | `backend/src/admin.ts:250`, `backend/src/worker.ts:99,103,134`, Phase 2 `backup.full` & `restore.test` in `AuditLog` | None | — |
 | 3-7 | Secure disposal: Securely wipe or destroy backup media at end of life. | Partial | `backend/src/worker.ts:119-135`, `docs/backup-and-recovery.md:64-72`, Phase 2 `GetBucketLifecycleConfiguration` | Offsite bucket has `NoSuchLifecycleConfiguration` contradicting docs; physical disposal is paper-only | Add S3 lifecycle expiration rule in `ensureBucket()` (`S`) |
-| 4.1-1 | Validate all input on the server side. | Partial | `backend/src/http.ts:31-38`, `auth.ts`, `stock.ts`, `admin.ts`, Phase 2 negative input `400`s | `passkey/register` & `passkey/verify` take `@Body() body: any` without Zod (`auth.ts:421,443`); `reports/stock.csv` `kind` unchecked (`stock.ts:241`) | Add Zod schemas on WebAuthn bodies & `kind` query param (`S`) |
+| 4.1-1 | Validate all input on the server side. | Implemented | `backend/src/http.ts:31-38`, `auth.ts:464-489`, `stock.ts:240-243`, `admin.ts`, `audit-tmp/test_stage1_5_validation.mjs`, Phase 2 negative input `400`s | None (Stage 1.5 added strict Zod schemas on WebAuthn bodies & `stock.csv` `kind`) | — |
 | 4.1-2 | Use parameterized queries to prevent SQL injection. | Implemented | Prisma + tagged `$queryRaw`/`$executeRaw` only, zero `RawUnsafe`, Phase 2 live SQLi tests treated safely | None | — |
 | 4.1-3 | Apply output encoding to prevent cross-site scripting (XSS). | Implemented | React JSX escaping, zero `dangerouslySetInnerHTML`, `csvCell`, Phase 2 live Chrome XSS `<img src=x onerror=alert(1)>` rendered as text | None | — |
 | 4.1-4 | Enforce allow-lists for file uploads (type, size, content). | Implemented | `backend/src/stock.ts:48-53,125-138`, Phase 2 rejected HTML-as-PNG `400`, >2MB `413`, sanitized `../../evil.html` | None | — |
@@ -303,7 +303,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 5. **Medium / Medium Grade Risk — `5.1-3`, `5.2-1`, `5.3-2`, `8-5`:** `.git` missing from this workspace copy (breaks `tests/ops.sh` Semgrep/Gitleaks and leaves git-based change records unproven), plus `README.md:61` `npm test` fails without `prisma generate`. **(Fix: S)**
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium / Medium Grade Risk — `3-7` (`backend/src/backup-store.ts:43-53` vs `docs/backup-and-recovery.md:69`):** Missing S3 lifecycle configuration on `guardedparts-offsite` despite docs claiming lifecycle removal. **(Fix: S)**
-8. **Medium / Low-Medium Grade Risk — `4.1-1`, `1.3-3`, `1.4-6`:** Missing Zod `parse()` on WebAuthn endpoints (`auth.ts:421,443`) & `kind` query param (`stock.ts:241`), password oracle (`403` vs `401`) on disabled/unverified accounts (`auth.ts:224`), `frontend/Dockerfile` Nginx running as `root`, and `refresh` skipping `X-CSRF-Token`. **(Fix: S)**
+8. **Medium / Low-Medium Grade Risk — `1.4-6`, Web container non-root:** `frontend/Dockerfile` Nginx running as `root`, and `refresh` relying on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**
 9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `1.2-5`, `1.3-1`, `2.4-1`, `2.5-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit instead of real SMTP, hardware biometrics untested, HIBP fail-open, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
 
 ---
