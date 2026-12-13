@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **70 Tested**, **11 Documented**, **4 Partial**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **62 Tested**, **10 Documented**, **12 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -28,7 +28,7 @@
 | 1.2-2 | Implement email or mobile phone verification before account activation. | Single-use 30-minute email token before sign-in (`auth.ts`), delivered to local Mailpit. *Note: Email verification code is enforced, but real SMTP delivery is external and end-to-end positive registration requires solving the CAPTCHA gate* | invalid `verify-email` token rejected (`400`) in `phase2_app_checks.mjs`; live PoW registration -> Mailpit click not executed in audit due to PoW CAPTCHA restriction | Not verifiable |
 | 1.2-3 | Use CAPTCHA (e.g., reCAPTCHA v3) to prevent automated fake account creation while remaining user-friendly. | Strict fail-closed reCAPTCHA v3 check (`action`, `RECAPTCHA_MIN_SCORE`, HTTP/network fail-closed) when keys are set; hardened PoW fallback (`website` honeypot, `minSubmitMs=2000`, per-IP + per-email throttles, UI disclosure). **Still open:** `RECAPTCHA_SITE_KEY`/`SECRET` unset by default; fallback does not prove human presence (REQUIRES HUMAN ACTION) | strict v3 validation & honeypot/timing unit-tested (`security.spec.ts`); live empty/forged/honeypot rejections & UI disclosure verified (`test_stage4_4_captcha_hardening.mjs`); live CAPTCHA execution skipped | Partial |
 | 1.2-4 | Allow users to securely update and manage their profiles. | Profile, password, devices and sessions on the Account screen | profile name can be updated; identity and role fields cannot | Tested |
-| 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | WebAuthn passkey registration and verification with TOTP fallback (`auth.ts`, `security.tsx`). **Still open:** Headless audit has not yet run virtual or hardware FIDO2/Windows Hello verification | code & Zod validation verified (`test_stage1_5_validation.mjs`); WebAuthn ceremony not yet tested live in Chrome (`Stage 5.2`) | Partial |
+| 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | WebAuthn passkey registration, verification, and step-up removal with TOTP fallback (`auth.ts`, `security.tsx`) | Verified via Chrome CDP virtual platform authenticator (passkey enrollment, passkey login audited with `method:"passkey"`, WebAuthn failure fallback to TOTP, step-up removal via UI, and post-removal rejection in `test_stage5_2_webauthn.mjs`) plus Zod validation (`test_stage1_5_validation.mjs`). *Note: Real Windows Hello hardware verification additionally requires importing `certs/ca.crt` on the user's device* | Tested |
 | 1.2-6 | Implement secure account recovery (identity verification before password reset). | Emailed link plus authenticator or backup code (password/reset) | password reset needs the emailed link AND a second factor, then ends all sessions | Tested |
 
 ## 1.3 Password Authentication

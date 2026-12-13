@@ -2,7 +2,7 @@
   {
     "name": "Security headers & HTTP->HTTPS redirect",
     "ok": true,
-    "detail": "HSTS, CSP, nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer verified; HTTP->HTTPS 301"
+    "detail": "HSTS, CSP, nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer, COOP=same-origin, CORP=same-origin verified; HTTP->HTTPS 301"
   },
   {
     "name": "TLS versions (1.3 preferred, 1.2 supported, <=1.1 refused)",
@@ -12,7 +12,7 @@
   {
     "name": "All non-public routes reject anonymous requests (401)",
     "ok": true,
-    "detail": "45 non-public routes returned 401 anonymously"
+    "detail": "46 non-public routes returned 401 anonymously"
   },
   {
     "name": "Registration rejects missing/forged CAPTCHA & invalid fields; verify-email rejects invalid token",
@@ -57,11 +57,11 @@
   {
     "name": "Audit log completeness, integrity verify, Auditor-only restriction, alerts & Mailpit alert emails",
     "ok": true,
-    "detail": "verified=478 intact=true; alertTypes=privilege-escalation,unusual-access,failed-logins,mfa-reset,token-reuse; auditorMailCount=5"
+    "detail": "verified=4286 intact=true; alertTypes=privilege-escalation,failed-logins,mfa-reset,token-reuse,unusual-access,configuration-change,backup-failure; auditorMailCount=18"
   },
   {
     "name": "Admin-only backup queue (full & restore-test) succeeds and logs",
     "ok": true,
-    "detail": "full=2026-12-13T06-13-05-255Z-full.enc (offsite=true); restore-test=\"Restored 1 backup(s): 5 parts, 4 stock entries, 487 log entries, 1 uploaded file(s)\""
+    "detail": "full=2026-12-13T10-06-07-578Z-full.enc (offsite=true); restore-test=\"Restored 1 backup(s): 5 parts, 4 stock entries, 4296 log entries, 1 uploaded file(s)\""
   }
 ]

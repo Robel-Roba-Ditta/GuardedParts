@@ -2,7 +2,7 @@
   {
     "name": "PII, password hashes, TOTP secrets & session tokens encrypted/hashed in DB",
     "ok": true,
-    "detail": "5 users PII encrypted (enc:...), unique Argon2id hashes, encrypted TOTP; session hashes SHA-256 & 8h absolute lifetime"
+    "detail": "6 users PII encrypted (enc:...), unique Argon2id hashes, encrypted TOTP; session hashes SHA-256 & 8h absolute lifetime"
   },
   {
     "name": "AuditLog detail encrypted, gp_app UPDATE/DELETE blocked, postgres trigger append-only",
@@ -12,7 +12,7 @@
   {
     "name": "Tamper-evidence verified on copy DB (tampertest)",
     "ok": true,
-    "detail": "Clean chains verified (499 audit, 4 stock); simulated tampers detected at AuditLog id=250 & StockEntry id=1"
+    "detail": "Clean chains verified (4351 audit, 4 stock); simulated tampers detected at AuditLog id=2176 & StockEntry id=1"
   },
   {
     "name": "Non-production masking script (deploy/mask.sql) works on copy DB (masktest)",
@@ -22,7 +22,7 @@
   {
     "name": "Backups encrypted on disk, offsite S3 COMPLIANCE Object Lock enforced, api isolated from backups",
     "ok": true,
-    "detail": "Encrypted local (2026-12-13T06-13-05-255Z-full.enc), S3 ObjectLock=COMPLIANCE deleteBlocked=true, api isolated"
+    "detail": "Encrypted local (2026-12-13T10-06-07-578Z-full.enc), S3 ObjectLock=COMPLIANCE deleteBlocked=true, api isolated"
   },
   {
     "name": "mTLS enforced between proxy->api and services->db, all DB connections use SSL",
@@ -32,12 +32,12 @@
   {
     "name": "Exposed ports, container users, retention settings & audit completeness",
     "ok": true,
-    "detail": "published=[mail:127.0.0.1:8025; web:127.0.0.1:8080,127.0.0.1:8443]; api=(uid=1000(node) gid=1000(node) groups=1000(node)); worker=(uid=999(postgres) gid=999(postgres) groups=999(postgres),101(ssl-cert)); web=(uid=0(root) gid=0(root) groups=0(root),0(root),1(bin),2(daemon),3(sys),4(adm),6(disk),10(wheel),11(floppy),20(dialout),26(tape),27(video)); BACKUP_KEEP_DAYS=14 LOG_RETENTION_DAYS=365; 14+ audit actions verified"
+    "detail": "published=[mail:127.0.0.1:8025; web:127.0.0.1:8080,127.0.0.1:8443]; api=(uid=1000(node) gid=1000(node) groups=1000(node)); worker=(uid=999(postgres) gid=999(postgres) groups=999(postgres),101(ssl-cert)); web=(uid=101(nginx) gid=101(nginx) groups=101(nginx)); BACKUP_KEEP_DAYS=14 LOG_RETENTION_DAYS=365; 14+ audit actions verified"
   },
   {
     "name": "500 generic error (no stack/path leak), internal log + service.failure audit, idle/refresh/absolute timeouts",
     "ok": true,
-    "detail": "500 generic error (ref=1sMBj9UD); REFRESH & IDLE 401 codes verified; shutdown event logged"
+    "detail": "500 generic error (ref=slMPtQHk); REFRESH & IDLE 401 codes verified; shutdown event logged"
   },
   {
     "name": "App rate limits (login 20/15m, password/forgot 5/1h) & X-Forwarded-For spoof resistance",

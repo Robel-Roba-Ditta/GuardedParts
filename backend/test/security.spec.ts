@@ -292,3 +292,20 @@ describe('reCAPTCHA v3 & PoW hardening', () => {
     }
   });
 });
+
+describe('passkey removal ownership scoping', () => {
+  it('deletes only passkey owned by authenticated user and logs passkey.removed', async () => {
+    const { AccountController } = require('../src/auth');
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    const deleteMany = jest.fn()
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 1 });
+    const ctrl = new AccountController({ passkey: { deleteMany } } as never, audit as never, {} as never, {} as never, {} as never);
+    const req = { user: { id: 42, username: 'samuel.tech' }, ip: '127.0.0.1' } as never;
+
+    await expect(ctrl.removePasskey('credId123', req)).rejects.toMatchObject({ status: 404 });
+    await expect(ctrl.removePasskey('credId123', req)).resolves.toEqual({});
+    expect(deleteMany).toHaveBeenCalledWith({ where: { id: 'credId123', userId: 42 } });
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'passkey.removed', username: 'samuel.tech' }));
+  });
+});

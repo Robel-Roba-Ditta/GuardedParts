@@ -618,4 +618,13 @@ export class AccountController {
     await this.audit.record({ category: 'auth', action: 'session.revoked', username: req.user.username, ip: clientIp(req) });
     return {};
   }
+
+  @StepUp() @Delete('passkeys/:id')
+  async removePasskey(@Param('id') id: string, @Request() req: Req) {
+    const cleanId = parse(b64u, id);
+    const res = await this.db.passkey.deleteMany({ where: { id: cleanId, userId: req.user.id } });
+    if (!res.count) throw fail(404, 'Passkey not found.');
+    await this.audit.record({ category: 'auth', action: 'passkey.removed', username: req.user.username, ip: clientIp(req), detail: { passkeyId: cleanId.slice(0, 12) } });
+    return {};
+  }
 }

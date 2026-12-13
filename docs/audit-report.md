@@ -10,9 +10,9 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 67 | 78.8% |
+| **Implemented** | 68 | 80.0% |
 | **Partial** | 16 | 18.8% |
-| **Not verifiable** | 2 | 2.4% |
+| **Not verifiable** | 1 | 1.2% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
 
@@ -25,7 +25,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
 ## 2. Phase 0 Gap List (Updated with Confirmed Findings)
 
 - **1.2-3 (CAPTCHA):** *Confirmed Partial (Hardened Stage 4.4).* Strict server-side reCAPTCHA v3 check (`success`, `action`, configurable `RECAPTCHA_MIN_SCORE`, fail closed) is verified via Jest (`security.spec.ts`), and the PoW fallback is hardened with a hidden `website` honeypot, `minSubmitMs` timing guard (`2000ms`), per-IP + per-email limits, and UI disclosure (`audit-tmp/test_stage4_4_captcha_hardening.mjs`). **REQUIRES HUMAN ACTION:** Default `.env` leaves `RECAPTCHA_*` blank (PoW does not verify human presence), and live CAPTCHA execution was skipped under audit policy; configure real reCAPTCHA v3 keys from `google.com/recaptcha/admin`.
-- **1.2-5 (Biometric authentication):** *Confirmed Not verifiable.* WebAuthn passkey registration/verification is implemented (`backend/src/auth.ts:410-457`), but hardware biometrics (Windows Hello / FIDO2) cannot be verified in this environment and require trusting `certs/ca.crt` (`README.md:21`).
+- **1.2-5 (Biometric authentication):** *Resolved for WebAuthn protocol (Stage 5.2).* End-to-end passkey enrollment, password + passkey second-factor login (`method:"passkey"`), graceful fallback to TOTP when WebAuthn fails, and step-up passkey removal via UI (`DELETE /api/account/passkeys/:id`) were verified in Chrome using a CDP virtual platform authenticator (`audit-tmp/test_stage5_2_webauthn.mjs`). Hardware Windows Hello / FIDO2 on an end-user device additionally requires trusting `certs/ca.crt` (`README.md:21`).
 - **1.3-1 (Breached password check):** *Resolved (Stage 4.1).* Bundled compressed offline top-100k breached-password dataset (`backend/src/data/breached-top100k.txt.gz`, 101,393 entries) enforced before/during fallback, plus configurable `HIBP_FAIL_MODE` (`fallback` default logs warning + enforces local list; `closed` returns `503` when HIBP is unreachable). Verified in Jest (`security.spec.ts`) and on an offline internal Docker network (`audit-tmp/test_stage4_1_hibp_offline.mjs`).
 - **2.4-1 (Centralized logging / SIEM):** *Confirmed Partial.* All API replicas and worker write to the central `AuditLog` PostgreSQL table (`backend/src/core.ts:53-73`), rather than an independent external SIEM.
 - **3-2 (Backup encryption in transit):** *Confirmed Partial.* Backups are AES-256-GCM encrypted in `worker` before transfer and `worker -> db` uses TLS, **but** `OFFSITE_ENDPOINT: http://offsite:9000` transfers encrypted objects over unencrypted HTTP (`docker-compose.yml:103`).
@@ -141,6 +141,7 @@ Global `Guard` (`APP_GUARD`, `backend/src/main.ts:55`, `backend/src/http.ts:117-
 | `AccountController` (`auth.ts:478`) | `PUT /api/account/profile` | Authenticated + MFA | `z.object({ fullName }).strict()` |
 | `AccountController` (`auth.ts:486`) | `PUT /api/account/password` | Authenticated + MFA + `@StepUp()`, `password` 5/15m | `z.object({ current, next }).strict()` |
 | `AccountController` (`auth.ts:500`) | `DELETE /api/account/sessions/:id` | Authenticated + MFA, scoped to `req.user.id` | String param |
+| `AccountController` (`auth.ts:621`) | `DELETE /api/account/passkeys/:id` | Authenticated + MFA + `@StepUp()`, scoped to `req.user.id` | `b64u` param id |
 | `StockController` (`stock.ts:74`) | `GET /api/parts` | `@Allow('parts.read')` | None |
 | `StockController` (`stock.ts:79`) | `GET /api/parts/:id` | `@Allow('parts.read')` | `idParam(id)` |
 | `StockController` (`stock.ts:104`) | `POST /api/parts` | `@Allow('parts.write')` | `partSchema.strict()` |
@@ -174,7 +175,7 @@ Global `Guard` (`APP_GUARD`, `backend/src/main.ts:55`, `backend/src/http.ts:117-
 | `AdminController` (`admin.ts:240`) | `GET /api/backups` | `@Allow('backups.manage')` | None |
 | `AdminController` (`admin.ts:246`) | `POST /api/backups` | `@Allow('backups.manage')` + `@StepUp()` | `z.object({ type }).strict()` |
 
-All 56 mapped routes match `docs/api.md` cleanly.
+All 57 mapped routes match `docs/api.md` cleanly.
 
 ### 4.3 Repository File-by-File Inventory
 - **Root & CI/GitHub:** `README.md` (run instructions, `5.3-1`, has `npm test` without `prisma generate`), `docker-compose.yml` (service isolation, TLS/mTLS, hardening `1.3-4`, `3-1`..`3-4`, `4.4-1`, `4.5-3`, `4.5-4`, `6.2-3`; violates `3-2`/`3-3` via HTTP same-host `offsite`), `GuardedParts - Requirements.docx` (project plan), `.gitignore` / `.gitattributes` (secret exclusion `5.1-3`), `.github/pull_request_template.md` (review checklist `5.1-2`, `8-5`), `.github/workflows/ci.yml` (CI security checks `5.2-1`, `5.2-2`, `5.2-4`; unexecuted on GitHub).
@@ -219,7 +220,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 | 1.2-2 | Implement email or mobile phone verification before account activation. | Not verifiable | `backend/src/auth.ts:178-197,224`, `frontend/src/pages/auth.tsx:237-240`, Phase 2 invalid `verify-email` rejected `400` | Live positive registration->Mailpit activation blocked by PoW CAPTCHA policy; local Mailpit only | Configure reCAPTCHA test keys or verify manually in browser (`S`) |
 | 1.2-3 | Use CAPTCHA (e.g., reCAPTCHA v3) to prevent automated fake account creation while remaining user-friendly. | Partial | `backend/src/auth.ts:122-175`, `frontend/src/pages/auth.tsx:13-37,205-232`, `backend/test/security.spec.ts` (mocked v3 fail-closed + honeypot/timing), `audit-tmp/test_stage4_4_captcha_hardening.mjs` | Default `.env` leaves `RECAPTCHA_*` unset (fallback PoW + honeypot + min-submit delay raises bot cost without proving human presence); live CAPTCHA execution requires user reCAPTCHA v3 keys | Create free v3 keys at `google.com/recaptcha/admin` (`localhost`) and rebuild `web api` (`S` — Human Action) |
 | 1.2-4 | Allow users to securely update and manage their profiles. | Implemented | `backend/src/auth.ts:478-484`, `frontend/src/pages/security.tsx:343-345`, Phase 2 `PUT /api/account/profile` & `role` rejection | None | — |
-| 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | Not verifiable | `backend/src/auth.ts:410-457`, `frontend/src/pages/auth.tsx:132-137`, `security.tsx:346-354` | Hardware biometrics (Windows Hello / FIDO2) could not be tested in headless audit environment; requires CA trust import | Test once on Windows Hello with `certs/ca.crt` trusted (`S`) |
+| 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | Implemented | `backend/src/auth.ts`, `frontend/src/pages/security.tsx`, `backend/test/security.spec.ts` (24 tests), `audit-tmp/test_stage5_2_webauthn.mjs` | Hardware Windows Hello / FIDO2 on an end-user workstation still requires trusting `certs/ca.crt` (`README.md:21`) | Import `certs/ca.crt` on user browser when using hardware Windows Hello (`S`) |
 | 1.2-6 | Implement secure account recovery (identity verification before password reset). | Implemented | `backend/src/auth.ts:309-371`, Phase 2 live `password/forgot->reset` (email + TOTP) & `mfa/recover->reset` (password + email) | None | — |
 | 1.3-1 | Password policies: Enforce minimum length (12+ chars), complexity, common/breached list checks, user guidance. | Implemented | `backend/src/policy.ts:49-65`, `backend/src/auth.ts:67-115`, `backend/src/data/breached-top100k.txt.gz`, `frontend/src/ui.tsx:349-369`, `audit-tmp/test_stage4_1_hibp_offline.mjs`, Phase 2 HIBP `400` | None (Stage 4.1 added 101k+ bundled offline breached dataset & `HIBP_FAIL_MODE=fallback|closed`) | — |
 | 1.3-2 | Password hashing: Modern salted hashing (Argon2id/bcrypt/scrypt), no plaintext. | Implemented | `backend/src/auth.ts:22-25`, Phase 2 DB query verified 5 unique `$argon2id$` hashes | None | — |
@@ -306,7 +307,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium Grade Risk — (Resolved Stage 2.3) `3-7`:** Offsite S3 lifecycle expiration rule now configured in `backend/src/backup-store.ts` and verified live.
 8. **Medium / Low-Medium Grade Risk — `1.4-6`:** `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**
-9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `1.2-5`, `2.4-1`, `2.5-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit instead of real SMTP, hardware biometrics untested, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
+9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `2.4-1`, `2.5-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit instead of real SMTP, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
 
 ---
 

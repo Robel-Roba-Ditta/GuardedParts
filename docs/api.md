@@ -42,6 +42,7 @@ Base address `https://localhost:8443`. All bodies are JSON unless noted. Only th
 | `PUT /api/account/profile` | signed in | Change full name |
 | `PUT /api/account/password` | step-up | Change password |
 | `DELETE /api/account/sessions/:id` | signed in, own only | Sign out a device |
+| `DELETE /api/account/passkeys/:id` | step-up, own only | Remove a registered passkey |
 
 ## Stock
 

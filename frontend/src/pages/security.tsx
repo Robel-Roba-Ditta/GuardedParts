@@ -352,6 +352,16 @@ export function Account({ reloadUser }: { reloadUser: () => Promise<void> }) {
               await reload();
             }, 'Device added.')}><Fingerprint aria-hidden="true" className="size-3.5" />Add this device</button>
             <Status error={key.error} done={key.done} />
+            {data.passkeys.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {data.passkeys.map((p: any, idx: number) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 rounded-lg bg-raised px-3 py-2 text-xs">
+                    <span>Device #{idx + 1} · added {when(p.createdAt)}</span>
+                    <Act alt label="Remove passkey" run={async () => { await api.del(`account/passkeys/${encodeURIComponent(p.id)}`); await reload(); }} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="mt-6 border-t border-line pt-5">
             <h3 className="mb-1">Backup codes</h3>

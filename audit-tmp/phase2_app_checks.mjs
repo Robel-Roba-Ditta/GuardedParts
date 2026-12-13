@@ -64,7 +64,7 @@ await runCheck('All non-public routes reject anonymous requests (401)', async ()
     ['POST', 'auth/mfa/setup'], ['POST', 'auth/mfa/verify'], ['POST', 'auth/step-up'], ['POST', 'auth/mfa/backup-codes'],
     ['POST', 'auth/logout'], ['POST', 'auth/passkey/register-options'], ['POST', 'auth/passkey/register'],
     ['POST', 'auth/passkey/options'], ['POST', 'auth/passkey/verify'],
-    ['GET', 'account'], ['PUT', 'account/profile'], ['PUT', 'account/password'], ['DELETE', 'account/sessions/1'],
+    ['GET', 'account'], ['PUT', 'account/profile'], ['PUT', 'account/password'], ['DELETE', 'account/sessions/1'], ['DELETE', 'account/passkeys/1'],
     ['GET', 'parts'], ['GET', 'parts/1'], ['POST', 'parts'], ['PUT', 'parts/1'], ['POST', 'parts/1/file'],
     ['GET', 'parts/1/file'], ['POST', 'parts/1/movements'], ['GET', 'requests'], ['POST', 'requests'],
     ['POST', 'requests/1/decision'], ['POST', 'requests/1/issue'], ['GET', 'adjustments'], ['POST', 'adjustments'],
