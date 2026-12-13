@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 59 | 69.4% |
-| **Partial** | 24 | 28.2% |
+| **Implemented** | 60 | 70.6% |
+| **Partial** | 23 | 27.1% |
 | **Not verifiable** | 2 | 2.4% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -233,7 +233,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 | 1.4-6 | Protect against session fixation and CSRF (anti-CSRF tokens, SameSite cookies). | Implemented | `backend/src/auth.ts:250-255`, `backend/src/http.ts:126,142`, Phase 2 live session rotation on MFA & `403` without CSRF/Origin | `/api/auth/refresh` skips `X-CSRF-Token` (`@Public()`) | Check `X-CSRF-Token` on `refresh` too (`S`) |
 | 1.5-1 | Require username/password as the first factor. | Implemented | `backend/src/http.ts:143`, `backend/src/auth.ts:225-227`, Phase 2 `401 MFA` on `/api/parts` before 2FA | None | — |
 | 1.5-2 | Implement at least one additional factor (TOTP, push, hardware token, biometrics). | Implemented | `backend/src/auth.ts:231-290`, Phase 1 & 2 TOTP enrollment & single-use code check across all 5 roles | None | — |
-| 1.5-3 | Provide secure MFA enrollment, backup codes, and account recovery procedures. | Partial | `backend/src/auth.ts:231-333`, `phase1-mfa-setup.png`, Phase 2 backup code single-use & `mfa/recover->reset` | `POST /api/auth/mfa/reset` fails to reset `totpLastStep: 0` (`auth.ts:324`), breaking immediate re-enrollment | Add `totpLastStep: 0` to `auth.ts:324` (`S`) |
+| 1.5-3 | Provide secure MFA enrollment, backup codes, and account recovery procedures. | Implemented | `backend/src/auth.ts:231-333`, `phase1-mfa-setup.png`, `audit-tmp/test_stage1_1_mfa_reset.mjs`, Phase 2 backup code single-use & `mfa/recover->reset` | None (Stage 1.1 fixed `totpLastStep: 0` reset in `auth.ts:324`) | — |
 | 2.1-1 | Log all user activities (username, timestamp, IP address, action performed). | Implemented | `backend/src/core.ts:53-73`, Phase 2 `/api/logs` & `AuditLog` inspection | Behind Docker Desktop NAT, `ip` records `172.20.0.1` | Document/deploy outside NAT proxy (`S`) |
 | 2.1-2 | Capture authentication events (success/failure), authorization decisions, and data changes. | Implemented | `backend/src/http.ts:152-167`, `auth.ts`, `stock.ts`, Phase 2 verified `login:ok/failed`, `authorization:ok/denied`, `part.updated`, `profile.updated` | None | — |
 | 2.1-3 | Log access to sensitive resources and administrative actions. | Implemented | `backend/src/stock.ts:145,253`, `backend/src/admin.ts:14-16,184`, `http.ts:163-167`, Phase 2 `part.file.read`, `user.unlocked`, `role.approved`, `access.revoked` | None | — |

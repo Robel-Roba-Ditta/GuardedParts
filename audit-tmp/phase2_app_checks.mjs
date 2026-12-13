@@ -255,11 +255,9 @@ await runCheck('MFA recovery requires password + email verification, resets MFA 
   assert.ok(mfaMails.length > beforeCount);
   const tok = mfaMails[0].text.match(/\/mfa-reset#([A-Za-z0-9_-]+)/)?.[1];
   assert.ok(tok);
-  const prevStep = getTotpInfo('samuel.tech').lastStep;
   assert.equal((await anon.req('POST', 'auth/mfa/reset', { token: tok })).status, 201);
   assert.equal((await sessions['samuel.tech'].req('GET', 'account')).status, 401);
 
-  while (Math.floor(Date.now() / 30_000) <= prevStep) await sleep(2000);
   sessions['samuel.tech'] = (await signIn('samuel.tech')).client;
   return 'MFA recovery required password + email link, reset MFA, killed sessions, and re-enrolled cleanly';
 });

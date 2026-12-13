@@ -321,7 +321,7 @@ export class AuthController {
     const { token } = parse(z.object({ token: z.string().max(100) }), body);
     const row = await this.useToken(token, 'mfa-reset');
     await this.db.$transaction([
-      this.db.user.update({ where: { id: row.userId }, data: { totpEnabled: false, totpSecret: null } }),
+      this.db.user.update({ where: { id: row.userId }, data: { totpEnabled: false, totpSecret: null, totpLastStep: 0 } }),
       this.db.backupCode.deleteMany({ where: { userId: row.userId } }),
       this.db.passkey.deleteMany({ where: { userId: row.userId } }),
       this.db.emailToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
