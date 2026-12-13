@@ -111,9 +111,15 @@ services:
       BACKUP_KEY: ${BACKUP_KEY}
       PII_KEY: ${PII_KEY}
       UPLOAD_DIR: /uploads
-      OFFSITE_ENDPOINT: http://offsite:9000
-      OFFSITE_KEY: ${OFFSITE_KEY}
-      OFFSITE_SECRET: ${OFFSITE_SECRET}
+      OFFSITE_ENDPOINT: ${OFFSITE_ENDPOINT-https://offsite:9000}
+      OFFSITE_BUCKET: ${OFFSITE_BUCKET:-guardedparts-offsite}
+      OFFSITE_REGION: ${OFFSITE_REGION:-us-east-1}
+      OFFSITE_FORCE_PATH_STYLE: ${OFFSITE_FORCE_PATH_STYLE:-true}
+      OFFSITE_PROVIDER: ${OFFSITE_PROVIDER:-}
+      OFFSITE_CA_FILE: ${OFFSITE_CA_FILE-/app/certs/ca.crt}
+      NODE_EXTRA_CA_CERTS: ${OFFSITE_CA_FILE-/app/certs/ca.crt}
+      OFFSITE_KEY: ${OFFSITE_KEY:-}
+      OFFSITE_SECRET: ${OFFSITE_SECRET:-}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
       LOG_RETENTION_DAYS: ${LOG_RETENTION_DAYS:-365}
       SMTP_HOST: mail
@@ -129,7 +135,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       offsite: { condition: service_started }
-    networks: [data, offsitenet, mailnet]
+    networks: [data, offsitenet, mailnet, egress]
 
   # stand-in for the offsite, immutable copy (S3 object lock)
   offsite:
@@ -144,11 +150,14 @@ services:
     command:
       - |
         printf '{"identities":[{"name":"backup","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List"]}]}' "$$S3_KEY" "$$S3_SECRET" > /tmp/s3.json
-        exec weed server -dir=/data -ip=offsite -ip.bind=0.0.0.0 -s3 -s3.port=9000 -s3.config=/tmp/s3.json
+        exec weed server -dir=/data -ip=offsite -ip.bind=0.0.0.0 -s3 -s3.port=9000 -s3.cert.file=/certs/offsite.crt -s3.key.file=/certs/offsite.key -s3.config=/tmp/s3.json
     environment:
       S3_KEY: ${OFFSITE_KEY}
       S3_SECRET: ${OFFSITE_SECRET}
-    volumes: [offsite:/data]
+    volumes:
+      - offsite:/data
+      - ./certs/offsite.crt:/certs/offsite.crt:ro
+      - ./certs/offsite.key:/certs/offsite.key:ro
     networks: [offsitenet]
 
   mail:
@@ -198,5 +207,6 @@ networks:
   mailnet: { internal: true }
   mailui: {}
   front: {}
+  egress: {}
 
 volumes: { dbdata: {}, uploads: {}, backups: {}, offsite: {} }

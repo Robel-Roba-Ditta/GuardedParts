@@ -54,6 +54,7 @@ design/     early clickable mockup
 | `HIBP`, `HIBP_FAIL_MODE` | `HIBP=off` skips online HIBP lookup; `HIBP_FAIL_MODE=fallback` (default) enforces the bundled top-100k breached list + warns when HIBP is unreachable, or `closed` rejects during HIBP outages |
 | `TRUSTED_PROXY_CIDR`, `TRUSTED_API_PROXIES` | Trusted upstream reverse-proxy CIDRs for `X-Forwarded-For` (`127.0.0.1` in Nginx and internal Docker subnets in API by default); Docker Desktop NAT on Windows still translates host traffic to `172.20.0.1`, compensated by per-account throttling |
 | `BACKUP_KEEP_DAYS`, `LOG_RETENTION_DAYS` | retention (defaults 14 and 365) |
+| `OFFSITE_ENDPOINT`, `OFFSITE_BUCKET`, `OFFSITE_REGION`, `OFFSITE_CA_FILE`, `OFFSITE_FORCE_PATH_STYLE`, `OFFSITE_KEY`, `OFFSITE_SECRET` | HTTPS S3 offsite backup store (default: local SeaweedFS at `https://offsite:9000` with `certs/ca.crt`). For real 3-2-1 backups, point at Backblaze B2 / Cloudflare R2 / AWS S3 with Object Lock enabled (`OFFSITE_CA_FILE=` clears custom CA for public CAs) |
 
 Keep an offline copy of `.env` and `certs/`. Without `BACKUP_KEY` the backups cannot be read.
 

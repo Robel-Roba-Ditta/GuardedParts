@@ -2,7 +2,7 @@
  * Encrypted backup storage: a local copy and an object-locked offsite copy, each with a small
  * catalog file so a restore never depends on the database it is restoring.
  */
-import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, PutBucketLifecycleConfigurationCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, PutBucketLifecycleConfigurationCommand, PutObjectCommand, S3Client, type S3ClientConfig } from '@aws-sdk/client-s3';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import { decrypt, sha256 } from './crypto';
 
 export const run = promisify(execFile);
 export const DIR = process.env.BACKUP_DIR ?? '/backups';
-const BUCKET = process.env.OFFSITE_BUCKET ?? 'guardedparts-offsite';
+const BUCKET = process.env.OFFSITE_BUCKET || 'guardedparts-offsite';
 const LOCK_DAYS = 30;
 
 export interface Entry {
@@ -31,14 +31,25 @@ export const backupKey = () => {
   return k;
 };
 
-export const s3 = process.env.OFFSITE_ENDPOINT
-  ? new S3Client({
-      endpoint: process.env.OFFSITE_ENDPOINT,
-      region: 'us-east-1',
-      forcePathStyle: true,
-      credentials: { accessKeyId: process.env.OFFSITE_KEY!, secretAccessKey: process.env.OFFSITE_SECRET! },
-    })
-  : null;
+/** Validates offsite S3 configuration and enforces HTTPS-only transport when an endpoint is configured. */
+export function buildS3Config(env: NodeJS.ProcessEnv = process.env): S3ClientConfig | null {
+  const endpoint = env.OFFSITE_ENDPOINT?.trim() || '';
+  const provider = env.OFFSITE_PROVIDER?.trim().toLowerCase() || '';
+  if (!endpoint && provider !== 'aws') return null;
+  if (endpoint && !endpoint.startsWith('https://'))
+    throw new Error('OFFSITE_ENDPOINT must use https:// to encrypt backups in transit');
+  const cfg: S3ClientConfig = {
+    region: env.OFFSITE_REGION?.trim() || 'us-east-1',
+    forcePathStyle: endpoint ? env.OFFSITE_FORCE_PATH_STYLE !== 'false' : env.OFFSITE_FORCE_PATH_STYLE === 'true',
+  };
+  if (endpoint) cfg.endpoint = endpoint;
+  if (env.OFFSITE_KEY && env.OFFSITE_SECRET)
+    cfg.credentials = { accessKeyId: env.OFFSITE_KEY, secretAccessKey: env.OFFSITE_SECRET };
+  return cfg;
+}
+
+const s3Config = buildS3Config();
+export const s3 = s3Config ? new S3Client(s3Config) : null;
 
 export function offsiteKeepDays() {
   const keep = Number(process.env.BACKUP_KEEP_DAYS ?? 14);

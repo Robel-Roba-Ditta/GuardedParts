@@ -69,7 +69,7 @@ describe('input and output handling', () => {
 
 describe('offsite catalog', () => {
   it('reads every page of the listing, so the newest backup is found', async () => {
-    process.env.OFFSITE_ENDPOINT = 'http://offsite.invalid';
+    process.env.OFFSITE_ENDPOINT = 'https://offsite.invalid';
     process.env.OFFSITE_KEY = 'test';
     process.env.OFFSITE_SECRET = 'test';
     jest.resetModules();
@@ -82,6 +82,22 @@ describe('offsite catalog', () => {
     expect(await latestCatalog()).toBe('2026-12-02-full.enc.json');
     expect(send).toHaveBeenCalledTimes(2);
     send.mockRestore();
+  });
+
+  it('rejects plain http OFFSITE_ENDPOINT and supports custom/AWS S3 configuration', () => {
+    const { buildS3Config } = require('../src/backup-store');
+    expect(() => buildS3Config({ OFFSITE_ENDPOINT: 'http://insecure.local:9000' })).toThrow(/https:\/\//);
+    const b2 = buildS3Config({
+      OFFSITE_ENDPOINT: 'https://s3.us-west-004.backblazeb2.com',
+      OFFSITE_BUCKET: 'my-locked-bucket',
+      OFFSITE_REGION: 'us-west-004',
+      OFFSITE_FORCE_PATH_STYLE: 'false',
+      OFFSITE_KEY: 'k',
+      OFFSITE_SECRET: 's',
+    });
+    expect(b2).toMatchObject({ endpoint: 'https://s3.us-west-004.backblazeb2.com', region: 'us-west-004', forcePathStyle: false });
+    const aws = buildS3Config({ OFFSITE_PROVIDER: 'aws', OFFSITE_REGION: 'eu-central-1' });
+    expect(aws).toMatchObject({ region: 'eu-central-1', forcePathStyle: false });
   });
 });
 

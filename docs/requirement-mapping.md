@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **62 Tested**, **10 Documented**, **12 Partial**, **1 Not verifiable**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **63 Tested**, **10 Documented**, **11 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -103,8 +103,8 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 3-1 | Regular backups: Schedule automated full and incremental backups according to a defined RPO/RTO. | Daily full and hourly incremental backups of the database and uploaded files (worker.ts); RPO 1 h, RTO 2 h | full and incremental backups run on a schedule and on demand | Tested |
-| 3-2 | Backup encryption: Encrypt backups at rest and in transit. | AES-256-GCM before storage or transfer; database connection over TLS. **Still open:** `worker -> offsite` link currently uses plaintext `http://offsite:9000` carrying encrypted objects | worker -> DB TLS and encrypted `/backups/*.enc` verified (`phase2_infra_checks.mjs`); TLS on `offsite` endpoint pending Stage 6.1 | Partial |
-| 3-3 | Offsite and immutable copies: Follow the 3-2-1 rule (3 copies, 2 media types, 1 offsite) and keep at least one immutable copy to resist ransomware. | Live data, local volume, S3 object store with compliance-mode object lock. **Still open:** The 'offsite' copy is on the same computer; point OFFSITE_ENDPOINT at storage elsewhere | local plus offsite copy on different storage; the offsite version cannot be deleted | Partial |
+| 3-2 | Backup encryption: Encrypt backups at rest and in transit. | AES-256-GCM before storage or transfer; database connection over mTLS; `worker -> offsite` over HTTPS-only (`TLSv1.3` with CA cert verification, plain HTTP disabled; configurable via `OFFSITE_*`) | worker -> DB mTLS, encrypted `/backups/*.enc`, `buildS3Config` `https://` check, plain HTTP refusal & HTTPS offsite backup/restore verified (`phase2_infra_checks.mjs`, `test_stage6_1_offsite_tls.mjs`) | Tested |
+| 3-3 | Offsite and immutable copies: Follow the 3-2-1 rule (3 copies, 2 media types, 1 offsite) and keep at least one immutable copy to resist ransomware. | Live data, local volume, HTTPS S3 object store with compliance-mode object lock and configurable `OFFSITE_*` vars for Backblaze B2/R2/AWS S3. **Still open:** Default stack keeps `offsite` SeaweedFS on the same host until `OFFSITE_ENDPOINT` points to external storage (REQUIRES HUMAN ACTION) | local plus encrypted HTTPS S3 copy (`test_stage6_1_offsite_tls.mjs`); `COMPLIANCE` Object Lock blocks deletion (`phase2_infra_checks.mjs`) | Partial |
 | 3-4 | Access control: Restrict backup access to authorized administrators only. | Only the worker reaches storage; backups.manage is Administrator only | only administrators manage backups; the web application cannot reach backup storage | Tested |
 | 3-5 | Restoration testing: Periodically test backup restoration to verify integrity and recoverability. | Weekly automatic restore test and `scripts/restore.sh` | live `restore-test` rebuilds DB & uploads from offsite copy and queries row counts (`phase2_app_checks.mjs`) | Tested |
 | 3-6 | Audit logging: Log all backup and restore operations. | backup.* and restore.* audit entries | backup and restore operations are in the audit log | Tested |

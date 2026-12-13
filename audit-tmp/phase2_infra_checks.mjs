@@ -118,6 +118,7 @@ await check('Backups encrypted on disk, offsite S3 COMPLIANCE Object Lock enforc
   assert.equal(s3Res.mode, 'COMPLIANCE');
 
   assert.match(dc(['exec', '-T', 'api', 'ls', '/backups'], { allowFail: true }), /^FAILED/);
+  assert.match(dc(['exec', '-T', 'api', 'node', '-e', "fetch('https://offsite:9000').then(()=>console.log('REACHED'))"], { allowFail: true }), /^FAILED/);
   assert.match(dc(['exec', '-T', 'api', 'node', '-e', "fetch('http://offsite:9000').then(()=>console.log('REACHED'))"], { allowFail: true }), /^FAILED/);
   const encFile = dc(['exec', '-T', 'api', 'node', '-e', `process.stdout.write(require('fs').readFileSync('/data/part-1.bin').subarray(0,16).toString('hex'))`]);
   assert.ok(!encFile.startsWith('89504e47'));
