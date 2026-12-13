@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 220" width="920" height="220" role="img" aria-label="GuardedParts — Multi-Factor-Protected Spare Parts and Stock Tracking System">
+  <defs>
+    <linearGradient id="gp-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0e1534"/>
+      <stop offset="100%" stop-color="#17284f"/>
+    </linearGradient>
+    <linearGradient id="gp-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffca45"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Self-contained slate/navy card container: legible on both GitHub Light and GitHub Dark -->
+  <rect x="4" y="4" width="912" height="212" rx="18" fill="url(#gp-bg)" stroke="#334155" stroke-width="2"/>
+
+  <!-- Subtle architectural grid / rack background motif on right -->
+  <g opacity="0.14" stroke="#94a3b8" stroke-width="1.5" fill="none">
+    <rect x="680" y="34" width="52" height="36" rx="5"/>
+    <rect x="742" y="34" width="52" height="36" rx="5"/>
+    <rect x="804" y="34" width="52" height="36" rx="5"/>
+    <rect x="680" y="82" width="52" height="36" rx="5"/>
+    <rect x="742" y="82" width="52" height="36" rx="5" stroke="#ffb224" stroke-width="2"/>
+    <rect x="804" y="82" width="52" height="36" rx="5"/>
+    <rect x="680" y="130" width="52" height="36" rx="5"/>
+    <rect x="742" y="130" width="52" height="36" rx="5"/>
+    <rect x="804" y="130" width="52" height="36" rx="5" stroke="#ef4444" stroke-width="2"/>
+  </g>
+
+  <!-- Brand Emblem: Shield + Hex Nut + Keyhole -->
+  <g transform="translate(56, 36)">
+    <path d="M68 4 L126 26 V76 C126 112 100 134 68 144 C36 134 10 112 10 76 V26 Z" fill="#0b122b" stroke="url(#gp-gold)" stroke-width="4"/>
+    <path d="M68 24 L106 46 V90 L68 112 L30 90 V46 Z" fill="url(#gp-gold)"/>
+    <circle cx="68" cy="59" r="13.5" fill="#0e1534"/>
+    <path d="M61 69 L57.5 89 H78.5 L75 69 Z" fill="#0e1534"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="220" y="100" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="-0.6">
+    GuardedParts
+  </text>
+  <text x="220" y="134" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="400">
+    Multi-Factor-Protected Spare Parts &amp; Tamper-Evident Stock Tracking
+  </text>
+
+  <!-- Security Pillars Pill Bar -->
+  <g transform="translate(220, 154)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">
+    <rect x="0" y="0" width="96" height="26" rx="6" fill="#1e293b" stroke="#475569"/>
+    <text x="48" y="17" fill="#fbbf24" text-anchor="middle">TOTP + Passkeys</text>
+
+    <rect x="106" y="0" width="110" height="26" rx="6" fill="#1e293b" stroke="#475569"/>
+    <text x="161" y="17" fill="#38bdf8" text-anchor="middle">Least-Privilege SoD</text>
+
+    <rect x="226" y="0" width="124" height="26" rx="6" fill="#1e293b" stroke="#475569"/>
+    <text x="288" y="17" fill="#34d399" text-anchor="middle">HMAC Append-Only</text>
+
+    <rect x="360" y="0" width="126" height="26" rx="6" fill="#1e293b" stroke="#475569"/>
+    <text x="423" y="17" fill="#c084fc" text-anchor="middle">AES-GCM + mTLS</text>
+  </g>
+</svg>
