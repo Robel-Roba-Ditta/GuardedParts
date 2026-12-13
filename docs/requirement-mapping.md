@@ -107,7 +107,7 @@
 | 3-4 | Access control: Restrict backup access to authorized administrators only. | Only the worker reaches storage; backups.manage is Administrator only | only administrators manage backups; the web application cannot reach backup storage | Tested |
 | 3-5 | Restoration testing: Periodically test backup restoration to verify integrity and recoverability. | Weekly automatic restore test and scripts/restore.sh | restore test rebuilds a database from the offsite copy and queries it; disaster drill: parts table and uploaded files destroyed, all recovered from the offsite copy | Tested |
 | 3-6 | Audit logging: Log all backup and restore operations. | backup.* and restore.* audit entries | backup and restore operations are in the audit log | Tested |
-| 3-7 | Secure disposal: Securely wipe or destroy backup media at end of life. | Overwrite and delete expired files; media disposal procedure (docs/backup-and-recovery.md). *Note: Physical destruction of media is a written procedure* | expired backups are overwritten, removed and the disposal is logged | Tested |
+| 3-7 | Secure disposal: Securely wipe or destroy backup media at end of life. | Overwrite and delete expired local files (`worker.ts`), idempotent S3 lifecycle expiration rule (`max(31, BACKUP_KEEP_DAYS)` days in `backup-store.ts`), crypto-shredding and physical media procedure (`docs/backup-and-recovery.md`) | expired local backups are overwritten and deleted; live `GetBucketLifecycleConfiguration` confirms `expire-offsite-backups` rule (`test_stage2_3_s3_lifecycle.mjs`) | Tested |
 
 ## 4.1 Input Validation and Output Encoding
 

@@ -2,7 +2,7 @@
  * Encrypted backup storage: a local copy and an object-locked offsite copy, each with a small
  * catalog file so a restore never depends on the database it is restoring.
  */
-import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, PutBucketLifecycleConfigurationCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -40,16 +40,35 @@ export const s3 = process.env.OFFSITE_ENDPOINT
     })
   : null;
 
+export function offsiteKeepDays() {
+  const keep = Number(process.env.BACKUP_KEEP_DAYS ?? 14);
+  // Lifecycle expiration must never fire before the 30-day COMPLIANCE Object Lock ends.
+  return Math.max(LOCK_DAYS + 1, Number.isFinite(keep) && keep > 0 ? Math.floor(keep) : LOCK_DAYS + 1);
+}
+
 export async function ensureBucket() {
-  for (let i = 0; s3 && i < 30; i++) {
+  if (!s3) return;
+  const days = offsiteKeepDays();
+  for (let i = 0; i < 30; i++) {
     try {
-      await s3.send(new CreateBucketCommand({ Bucket: BUCKET, ObjectLockEnabledForBucket: true }));
+      try {
+        await s3.send(new CreateBucketCommand({ Bucket: BUCKET, ObjectLockEnabledForBucket: true }));
+      } catch (e) {
+        const name = (e as Error).name;
+        if (name !== 'BucketAlreadyOwnedByYou' && name !== 'BucketAlreadyExists') throw e;
+      }
+      await s3.send(new PutBucketLifecycleConfigurationCommand({
+        Bucket: BUCKET,
+        LifecycleConfiguration: {
+          Rules: [{ ID: 'expire-offsite-backups', Status: 'Enabled', Filter: { Prefix: '' }, Expiration: { Days: days } }],
+        },
+      }));
       return;
-    } catch (e) {
-      if ((e as Error).name === 'BucketAlreadyOwnedByYou' || (e as Error).name === 'BucketAlreadyExists') return;
+    } catch {
       await new Promise((r) => setTimeout(r, 2000));
     }
   }
+  throw new Error('Could not initialize offsite bucket lifecycle configuration');
 }
 
 /** Writes the local copy, then the immutable offsite copy. Returns whether offsite succeeded. */

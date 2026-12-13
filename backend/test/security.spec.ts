@@ -162,3 +162,19 @@ describe('registration enumeration prevention', () => {
     }
   });
 });
+
+describe('offsite lifecycle retention', () => {
+  const { offsiteKeepDays } = require('../src/backup-store');
+  it('never expires earlier than the 30-day Object Lock and honors larger BACKUP_KEEP_DAYS', () => {
+    const prev = process.env.BACKUP_KEEP_DAYS;
+    try {
+      process.env.BACKUP_KEEP_DAYS = '14';
+      expect(offsiteKeepDays()).toBe(31);
+      process.env.BACKUP_KEEP_DAYS = '45';
+      expect(offsiteKeepDays()).toBe(45);
+    } finally {
+      if (prev === undefined) delete process.env.BACKUP_KEEP_DAYS;
+      else process.env.BACKUP_KEEP_DAYS = prev;
+    }
+  });
+});

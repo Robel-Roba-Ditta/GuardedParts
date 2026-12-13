@@ -66,7 +66,7 @@ Two application instances run behind the proxy and either can serve all requests
 | Item | Method |
 |---|---|
 | Expired local backup files | Overwritten with random data, then deleted (automatic) |
-| Offsite objects | Removed by lifecycle after the lock ends; they are encrypted, so destroying `BACKUP_KEY` makes all copies unreadable (crypto-shredding) |
+| Offsite objects | Expired automatically by the bucket lifecycle rule configured on worker startup (`max(31, BACKUP_KEEP_DAYS)` days, strictly after the 30-day Object Lock ends); objects are AES-256-GCM encrypted, so destroying `BACKUP_KEY` makes all copies unreadable (crypto-shredding) |
 | SSD or flash media | Overwriting is not reliable: use the manufacturer's secure erase, then physically destroy if confidential data was stored |
 | Magnetic disks | Full overwrite or degauss, then destroy |
 | Record | Date, serial number, method, person, witness |
