@@ -28,7 +28,7 @@ Administrators can start any job from the Backups page. Every job and failure is
 | 2 | `backups` volume | File storage |
 | 3 | Object store with object lock (`offsite` service) | S3-compatible object storage |
 
-- Encrypted with AES-256-GCM **before** leaving the worker, so copies are protected at rest and in transit. The database connection used to take the backup is TLS.
+- Encrypted with AES-256-GCM **before** leaving the worker (`BACKUP_KEY`). The database connection used to take the backup is TLS (`verify-full` + client cert); the internal `worker -> offsite` link currently uses plain HTTP (`http://offsite:9000`) carrying already-encrypted payloads until TLS is enabled on the offsite endpoint (or an external HTTPS `OFFSITE_ENDPOINT` is configured).
 - Only the worker can reach backup storage; only Administrators can start jobs.
 - Each backup records the newest audit entry offsite. The next backup checks it still exists, which exposes entries deleted from the end of the log.
 - The restore test fails if the offsite copy is older than the newest backup.
@@ -52,9 +52,8 @@ A release that changes how data is stored is undone by restoring the backup `scr
 
 | Date | Test | Result |
 |---|---|---|
-| 8 December 2026 | Restore test from the offsite copy (`tests/e2e.mjs`) | Passed |
-| 8 December 2026 | Recovery drill on staging: parts table and uploaded files destroyed (`tests/ops.sh`) | Passed. All 7 parts, 8 stock entries, 7 users and 1 file recovered in 36 seconds, within the 2 hour RTO. Small demonstration data set |
-| 8 December 2026 | Release and rollback on staging | Passed |
+| 13 December 2026 | Automated full backup + S3 `COMPLIANCE` Object Lock + `restore-test` + bucket lifecycle (`audit-tmp/phase2_app_checks.mjs`, `audit-tmp/test_stage2_3_s3_lifecycle.mjs`) | Passed on live stack (`5 parts, 4 stock entries, 1 uploaded file(s)` verified; `Expiration.Days = 31 >= 30d` lock) |
+| 8 December 2026 *(prior author record)* | Restore test (`tests/e2e.mjs`), staging recovery drill (`tests/ops.sh` — 36 s), release/rollback | Recorded by project author before this audit; not yet re-run in this local staging environment |
 
 ## Redundancy
 
