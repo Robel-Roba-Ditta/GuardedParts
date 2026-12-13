@@ -183,22 +183,24 @@ All 56 mapped routes match `docs/api.md` cleanly.
 - **Deploy, Scripts, Design, Tests:** `deploy/db-init.sh` & `deploy/grants.sql` (`2.3-2`, `4.4-1`), `deploy/pg_hba.conf` (`4.5-3`), `deploy/mask.sql` (`4.4-3`), `deploy/nginx.conf` & `deploy/proxy_api.inc` (`1.3-4`, `1.3-6`, `4.3-1`, `4.5-2`, `4.5-3`, `6.2-3`), `design/mockup.html` (early mockup), `scripts/setup.sh` (`1.2-3`, `5.1-3`), `scripts/deploy.sh` & `scripts/rollback.sh` & `scripts/restore.sh` (`5.3-1`, `5.3-3`, `6.2-2`), `scripts/make-mapping.py` & `scripts/make-report.py`, `tests/e2e.mjs`, `tests/ui.mjs`, `tests/ops.sh` (`5.2-1`, `5.2-2`, `5.3-1`, `6.2-2`).
 - **Documentation (`docs/`):** All 14 documents exist (`access-control.md`, `api.md`, `backup-and-recovery.md`, `code-review.md`, `compliance.md`, `data-classification.md`, `incident-response.md`, `pentest-report.md`, `requirement-mapping.md`, `requirements.json`, `risk-register.md`, `secure-development.md`, `security-policy.md`, `training.md`, plus `GuardedParts - Project Report.docx`, `GuardedParts - Requirement Mapping.docx`, `screenshots/`, `test-results/`). All contain GuardedParts-specific content (not generic filler), with explicit gaps in `code-review.md` (empty human table) and `incident-response.md` (demo accounts, missing phones).
 
-### 4.4 False, Overstated, or Unproven Claims in `docs/requirement-mapping.md`
-1. **`1.2-3` marked `Tested`:** Overstated—only PoW is active by default, which does not prove human presence.
-2. **`1.2-5` marked `Tested`:** Hardware biometrics unproven (virtual CDP authenticator only in `tests/ui.mjs:64`).
-3. **`1.5-3` marked `Tested`:** Fails immediate re-enrollment after `mfa/reset` within the same/adjacent TOTP window (`auth.ts:324`).
-4. **`2.4-1` marked `Tested`:** Built-in PostgreSQL table, not an independent SIEM.
-5. **`2.5-2` marked `Tested`:** Alerts go only to local Mailpit, not live teams/phones.
-6. **`3-2` marked `Tested`:** `worker -> offsite` transport uses plaintext HTTP (`http://offsite:9000`).
-7. **`3-7` marked `Tested` (and `docs/backup-and-recovery.md:69`):** Claims offsite objects are `"Removed by lifecycle after the lock ends"`, which is false—the bucket has `NoSuchLifecycleConfiguration`.
-8. **`4.4-1` marked `Tested`:** Stock/catalogue/username fields are unencrypted in DB, relying on unverified host FDE.
-9. **`5.1-3` marked `Tested` (`"no credential in the git history (Gitleaks)"`):** Unproven in this workspace copy because `.git` is absent.
-10. **`5.2-1` marked `Tested`:** `tests/ops.sh` Semgrep step cannot run in this copy without `.git`; `pentest-report.md` ZAP table omits the Low `Cross-Origin-Resource-Policy` warning present in `zap-report.html`.
-11. **`5.2-3` marked `Documented`:** Author + AI self-assessment only, not an independent pentest.
-12. **`5.3-2` marked `Documented`:** `.git` is missing in this workspace copy, contradicting `GuardedParts - Project Report.docx` (`"Everything is committed under the name robel roba"`).
-13. **`6.2-3` marked `Tested`:** Only `api` is redundant; `db`, `web`, `worker`, `offsite` are single points of failure.
-14. **`6.3-2` marked `Tested`:** Built-in demo simulation only; no real staff campaign has run.
-15. **`README.md:61` (Resolved Stage 1.6):** Updated to include `npx prisma generate` before `npm test`, backed by `pretest` in `backend/package.json`.
+### 4.4 Overstated Claims in Original `docs/requirement-mapping.md` (Resolved in Stage 3.2)
+All overstated `Tested` entries identified in Phase 3 have now been re-graded honestly in `docs/requirement-mapping.md` to match verified reality as of Stage 3.2:
+1. **`1.2-2`:** Re-graded `Not verifiable` (end-to-end PoW registration not run by audit due to CAPTCHA restriction; `verify-email` `400` check verified).
+2. **`1.2-3`:** Re-graded `Partial` (default PoW does not verify human presence; reCAPTCHA verification pending Stage 4.4).
+3. **`1.2-5`:** Re-graded `Partial` (live WebAuthn CDP test pending Stage 5.2; real Windows Hello requires physical device).
+4. **`1.3-1`:** Re-graded `Partial` (HIBP fails open when unreachable; offline fallback pending Stage 4.1).
+5. **`1.5-3`:** Restored `Tested` after Stage 1.1 fix + `audit-tmp/test_stage1_1_mfa_reset.mjs`.
+6. **`2.4-1`:** Re-graded `Partial` (single PostgreSQL `AuditLog` table, not independent SIEM; Loki/Grafana pending Stage 6.4).
+7. **`2.5-2`:** Re-graded `Partial` (local Mailpit only, missing external webhook/SMTP relay and real contacts).
+8. **`3-2`:** Re-graded `Partial` (`worker -> offsite` uses plain HTTP until Stage 6.1).
+9. **`3-7`:** Restored `Tested` after Stage 2.3 S3 lifecycle fix + `audit-tmp/test_stage2_3_s3_lifecycle.mjs` + `docs/backup-and-recovery.md` alignment (Stage 3.1).
+10. **`4.4-1`:** Re-graded `Partial` (plaintext stock/username columns relying on unverified host FDE + internal HTTP/SMTP).
+11. **`5.1-3` & `5.3-2`:** Restored `Tested` after Stage 0 `.git` setup + Stage 2.5 Gitleaks clean run (`audit-tmp/test_stage2_5_scanners.mjs`).
+12. **`5.2-1`:** Re-graded `Partial` (Semgrep `0` findings verified in Stage 2.5; passive ZAP Medium CSP & active ZAP pending Stages 4.3/6.3).
+13. **`5.2-3`:** Remains `Documented` / `Partial` (author + AI self-assessment only, not independent pentest).
+14. **`6.2-3`:** Re-graded `Partial` (only `api` redundant; single `web`, `db`, `worker`, `offsite`, host until Stage 6.5).
+15. **`6.3-2`:** Re-graded `Partial` (built-in demo feature only; no real staff campaign executed).
+16. **`README.md:61` (Resolved Stage 1.6):** Updated to include `npx prisma generate` before `npm test`, backed by `pretest` in `backend/package.json`.
 
 ---
 

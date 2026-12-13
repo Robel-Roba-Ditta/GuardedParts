@@ -2,9 +2,10 @@
 
 85 requirements from the course specification (it has no section 7): **70 Tested**, **11 Documented**, **4 Partial**, **0 FAILED**.
 
-- **Tested:** automated checks against the running system passed.
+- **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
-- **Partial:** built or written, but part of the requirement is still open, as stated.
+- **Partial:** built or written, but part of the control is missing, unverified on external infrastructure, or requires human action as stated.
+- **Not verifiable:** implementation exists in code, but live end-to-end execution is blocked by audit/environment constraints (e.g., PoW CAPTCHA solver restriction).
 - **FAILED:** a check did not pass.
 
 ## 1.1 Role-Based Access Control (RBAC)
@@ -24,22 +25,22 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 1.2-1 | Design a secure user registration form that collects only necessary information. | Registration takes name, username, email, password only; strict schema (auth.ts) | registration takes only four fields; a role cannot be self-assigned | Tested |
-| 1.2-2 | Implement email or mobile phone verification before account activation. | Single-use 30-minute email token before sign-in (auth.ts). *Note: Email goes to a local test mailbox; the requirement allows email or phone, and email is what is built* | account cannot sign in until the emailed link is confirmed | Tested |
-| 1.2-3 | Use CAPTCHA (e.g., reCAPTCHA v3) to prevent automated fake account creation while remaining user-friendly. | Built-in proof-of-work CAPTCHA on registration, single use, no third party (auth.ts); reCAPTCHA v3 supported. *Note: Proof of work makes mass sign-up costly but cannot prove a person is present; reCAPTCHA v3 replaces it when keys are set* | registration needs a solved, single-use challenge; with a reCAPTCHA secret set, a forged token is refused | Tested |
+| 1.2-2 | Implement email or mobile phone verification before account activation. | Single-use 30-minute email token before sign-in (`auth.ts`), delivered to local Mailpit. *Note: Email verification code is enforced, but real SMTP delivery is external and end-to-end positive registration requires solving the CAPTCHA gate* | invalid `verify-email` token rejected (`400`) in `phase2_app_checks.mjs`; live PoW registration -> Mailpit click not executed in audit due to PoW CAPTCHA restriction | Not verifiable |
+| 1.2-3 | Use CAPTCHA (e.g., reCAPTCHA v3) to prevent automated fake account creation while remaining user-friendly. | Built-in proof-of-work CAPTCHA fallback on registration (`auth.ts`); optional reCAPTCHA v3 when `RECAPTCHA_SECRET` is set. **Still open:** Default PoW increases CPU cost but does not prove human presence; real reCAPTCHA keys are unset by default | challenge issued and missing/forged CAPTCHA rejected (`400`) (`phase2_app_checks.mjs`), no real reCAPTCHA v3 verification run yet | Partial |
 | 1.2-4 | Allow users to securely update and manage their profiles. | Profile, password, devices and sessions on the Account screen | profile name can be updated; identity and role fields cannot | Tested |
-| 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | WebAuthn fingerprint or face as second factor; authenticator app is the fallback. *Note: Tested with a virtual authenticator; try it once with Windows Hello on real hardware* | fingerprint sign-in can be added and used, with the authenticator app as fallback | Tested |
+| 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | WebAuthn passkey registration and verification with TOTP fallback (`auth.ts`, `security.tsx`). **Still open:** Headless audit has not yet run virtual or hardware FIDO2/Windows Hello verification | code & Zod validation verified (`test_stage1_5_validation.mjs`); WebAuthn ceremony not yet tested live in Chrome (`Stage 5.2`) | Partial |
 | 1.2-6 | Implement secure account recovery (identity verification before password reset). | Emailed link plus authenticator or backup code (password/reset) | password reset needs the emailed link AND a second factor, then ends all sessions | Tested |
 
 ## 1.3 Password Authentication
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 1.3-1 | Password policies: Enforce minimum length (e.g., 12+ characters), complexity, and checks against common/breached password lists (e.g., Have I Been Pwned). Provide user guidance on creating strong passwords. | 12+ characters, complexity, common list, Have I Been Pwned, live guidance (policy.ts, ui.tsx). *Note: If the breach service is unreachable only the local rules apply, and a warning is logged* | short, common, personal and breached passwords are rejected; registration form shows live password guidance and the four fields only | Tested |
+| 1.3-1 | Password policies: Enforce minimum length (e.g., 12+ characters), complexity, and checks against common/breached password lists (e.g., Have I Been Pwned). Provide user guidance on creating strong passwords. | 12+ characters, complexity, common list, Have I Been Pwned, live guidance (`policy.ts`, `ui.tsx`). **Still open:** HIBP fails open if unreachable (`auth.ts:59-60`) and can be disabled with `HIBP=off` | short, common, personal and live HIBP-breached passwords rejected (`400`) in `phase2_app_checks.mjs`; offline fail-safe pending Stage 4.1 | Partial |
 | 1.3-2 | Password hashing: Use modern, salted hashing algorithms such as Argon2id, bcrypt, or scrypt. Never store plaintext passwords. Salting prevents rainbow-table attacks. | Argon2id with per-password salt (auth.ts) | passwords are stored as salted Argon2id hashes only | Tested |
 | 1.3-3 | Account lockout policy: Lock accounts temporarily after a defined number of failed login attempts (e.g., 5) to mitigate brute-force attacks, with a defined lockout duration and unlock procedure. | 5 failures lock for 15 minutes; administrator unlock or password reset | five failures lock the account for 15 minutes and raise an alert; administrator unlock procedure works; a burst of parallel guesses gets no more than five answers | Tested |
 | 1.3-4 | Secure password transmission: Enforce HTTPS/TLS for all authentication traffic. Never send passwords in URL parameters or logs. | TLS 1.2/1.3 at the proxy, HTTP redirect, tokens in URL fragments, no password logging. *Note: The certificate comes from a local authority* | HTTP redirects to HTTPS; TLS 1.3 used; TLS 1.1 refused; no password appears in any service log | Tested |
 | 1.3-5 | Password change: Provide a secure password change and reset flow with identity verification. | Change needs current password and fresh code; reset needs email and second factor | password reset needs the emailed link AND a second factor, then ends all sessions; password change needs the current password and signs out other devices | Tested |
-| 1.3-6 | Rate limiting: Apply rate limiting on login and password-reset endpoints. | Database-backed limits in the API (http.ts) and nginx limit_req | a burst of parallel guesses gets no more than five answers; login, password-reset and registration endpoints are rate limited | Tested |
+| 1.3-6 | Rate limiting: Apply rate limiting on login and password-reset endpoints. | Database-backed limits in the API (`http.ts`) and nginx `limit_req`. *Note: Docker Desktop NAT collapses all host clients to `172.20.0.1` unless paired with per-account throttling* | login `429`, password-reset `429`, and spoofed `X-Forwarded-For` ignored in `phase2_infra_checks.mjs` | Tested |
 
 ## 1.4 Token-Based Authentication and Session Management
 
@@ -58,7 +59,7 @@
 |---|---|---|---|---|
 | 1.5-1 | Require username/password as the first factor. | Password step only opens a session that can do nothing but MFA | password is only the first factor: nothing is reachable before the authenticator code | Tested |
 | 1.5-2 | Implement at least one additional factor: TOTP (e.g., Google Authenticator), push notification, hardware token, or biometrics. | TOTP required for every account, each code single-use | password is only the first factor: nothing is reachable before the authenticator code; all five demo accounts enrol TOTP and receive backup codes; a wrong or already used code is rejected | Tested |
-| 1.5-3 | Provide secure MFA enrollment, backup codes, and account recovery procedures. | QR enrolment, 8 one-time backup codes, email-verified MFA reset | all five demo accounts enrol TOTP and receive backup codes; a backup code signs in exactly once; a backup-code sign-in cannot do sensitive actions without an authenticator code; lost authenticator: password plus emailed link resets MFA and re-enrols; authenticator enrolment through the browser with backup codes | Tested |
+| 1.5-3 | Provide secure MFA enrollment, backup codes, and account recovery procedures. | QR enrolment, 8 one-time backup codes, email-verified MFA reset (`totpLastStep` reset in Stage 1.1) | all 6 demo accounts enrol TOTP (`smoke_roles.mjs`, `test_stage1_7_second_auditor.mjs`); single-use backup code & `STEP_UP` gate verified (`phase2_app_checks.mjs`); immediate post-reset re-enrollment passes (`test_stage1_1_mfa_reset.mjs`) | Tested |
 
 ## 2.1 User Activity Logging
 
@@ -86,7 +87,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 2.4-1 | Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation. | All instances and the worker write one central log table with search and dashboard. *Note: A built-in central log store, not a commercial SIEM* | both application instances and the worker write to one central log | Tested |
+| 2.4-1 | Aggregate logs in a centralized system (e.g., SIEM) for easier monitoring and correlation. | All API replicas and the worker write to one central PostgreSQL `AuditLog` table with search and dashboard. **Still open:** Not yet shipped to an independent log store / SIEM separate from the application database | API replicas and worker write centrally to `AuditLog` (`phase2_app_checks.mjs`); external SIEM aggregation pending Stage 6.4 | Partial |
 | 2.4-2 | Define log retention policies in line with legal and operational requirements. | 365-day retention purge that keeps the chain verifiable (worker.ts) | logs past the retention period are purged and the remaining chain still verifies | Tested |
 | 2.4-3 | Monitor dashboards for security-relevant trends. | Alerts screen with 14-day trend table | security dashboard reports daily failures, denials and changes; auditor sees the log, integrity check, alerts and trend dashboard | Tested |
 
@@ -95,17 +96,17 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 2.5-1 | Implement alerting for critical events and anomalies (e.g., multiple failed logins, privilege escalation, unusual data access, configuration changes). | Alerts: lockouts, privilege grants, repeated denials, tampering, config change, backup failure | privileged role needs the Security Auditor and raises an escalation alert; five failures lock the account for 15 minutes and raise an alert; tampering that bypasses the triggers is detected in the log and the stock ledger; a stock figure changed outside the ledger is reported; repeated denied requests raise an unusual-access alert; entries deleted from the end of the log are exposed by the offsite record; startup, shutdown, configuration change, service failure and security alerts are logged | Tested |
-| 2.5-2 | Route alerts to responsible teams with clear escalation procedures. | Email to Auditor, escalation to Administrators after 30 minutes; docs/incident-response.md. *Note: Mail is delivered to the local test mailbox* | alerts are mailed to the auditor, escalated to administrators if ignored, and acknowledged | Tested |
+| 2.5-2 | Route alerts to responsible teams with clear escalation procedures. | Email to Auditor, escalation flag after 30 minutes (`worker.ts`), `docs/incident-response.md`. **Still open:** Mailpit-only delivery (no external webhook/real SMTP relay yet) and placeholder team phone contacts | local alert emails verified in Mailpit (`phase2_app_checks.mjs`); live external team routing & escalation test pending Stage 6.2 | Partial |
 
 ## 3 Data Backups
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 3-1 | Regular backups: Schedule automated full and incremental backups according to a defined RPO/RTO. | Daily full and hourly incremental backups of the database and uploaded files (worker.ts); RPO 1 h, RTO 2 h | full and incremental backups run on a schedule and on demand | Tested |
-| 3-2 | Backup encryption: Encrypt backups at rest and in transit. | AES-256-GCM before storage or transfer; database connection over TLS. *Note: The link to the local object store is plain HTTP carrying already-encrypted files* | every application and worker database connection uses TLS; backup files are encrypted before storage and transfer | Tested |
+| 3-2 | Backup encryption: Encrypt backups at rest and in transit. | AES-256-GCM before storage or transfer; database connection over TLS. **Still open:** `worker -> offsite` link currently uses plaintext `http://offsite:9000` carrying encrypted objects | worker -> DB TLS and encrypted `/backups/*.enc` verified (`phase2_infra_checks.mjs`); TLS on `offsite` endpoint pending Stage 6.1 | Partial |
 | 3-3 | Offsite and immutable copies: Follow the 3-2-1 rule (3 copies, 2 media types, 1 offsite) and keep at least one immutable copy to resist ransomware. | Live data, local volume, S3 object store with compliance-mode object lock. **Still open:** The 'offsite' copy is on the same computer; point OFFSITE_ENDPOINT at storage elsewhere | local plus offsite copy on different storage; the offsite version cannot be deleted | Partial |
 | 3-4 | Access control: Restrict backup access to authorized administrators only. | Only the worker reaches storage; backups.manage is Administrator only | only administrators manage backups; the web application cannot reach backup storage | Tested |
-| 3-5 | Restoration testing: Periodically test backup restoration to verify integrity and recoverability. | Weekly automatic restore test and scripts/restore.sh | restore test rebuilds a database from the offsite copy and queries it; disaster drill: parts table and uploaded files destroyed, all recovered from the offsite copy | Tested |
+| 3-5 | Restoration testing: Periodically test backup restoration to verify integrity and recoverability. | Weekly automatic restore test and `scripts/restore.sh` | live `restore-test` rebuilds DB & uploads from offsite copy and queries row counts (`phase2_app_checks.mjs`) | Tested |
 | 3-6 | Audit logging: Log all backup and restore operations. | backup.* and restore.* audit entries | backup and restore operations are in the audit log | Tested |
 | 3-7 | Secure disposal: Securely wipe or destroy backup media at end of life. | Overwrite and delete expired local files (`worker.ts`), idempotent S3 lifecycle expiration rule (`max(31, BACKUP_KEEP_DAYS)` days in `backup-store.ts`), crypto-shredding and physical media procedure (`docs/backup-and-recovery.md`) | expired local backups are overwritten and deleted; live `GetBucketLifecycleConfiguration` confirms `expire-offsite-backups` rule (`test_stage2_3_s3_lifecycle.mjs`) | Tested |
 
@@ -135,7 +136,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 4.4-1 | Encrypt sensitive data at rest (databases, file storage) and in transit (TLS 1.2+, preferably TLS 1.3). | TLS to the API and database; names, emails, secrets, log detail, files and backups encrypted by the application. *Note: Usernames and stock records rely on full-disk encryption of the host* | HTTP redirects to HTTPS; TLS 1.3 used; TLS 1.1 refused; uploaded files and authenticator secrets are encrypted at rest; names and email addresses are encrypted in the database and readable in the application; every application and worker database connection uses TLS | Tested |
+| 4.4-1 | Encrypt sensitive data at rest (databases, file storage) and in transit (TLS 1.2+, preferably TLS 1.3). | TLS 1.3/1.2 on `web -> api` and `api/worker -> db`; names, emails, TOTP secrets, audit details, uploads and backups AES-256-GCM encrypted. **Still open:** `Part`, `Supplier`, `StockEntry`, `User.username`, and `AuditLog.username`/`ip` rely on unverified host FDE; internal `offsite` HTTP and `mail` SMTP are plaintext | HTTP->HTTPS redirect, TLS 1.3, mTLS DB SSL, encrypted DB PII/secrets/files/backups verified (`phase2_infra_checks.mjs`); host FDE & remaining plaintext columns pending Stage 6.1/6.6 | Partial |
 | 4.4-2 | Classify data (public, internal, confidential, restricted) and apply controls accordingly. | docs/data-classification.md with controls per class | Written document or procedure (not testable by running code) | Documented |
 | 4.4-3 | Mask or pseudonymize personal data in non-production environments. | deploy/mask.sql | masking script removes personal data from a copy used outside production | Tested |
 | 4.4-4 | Define data retention and secure deletion policies. | Retention table; Erase personal data; automatic purges | disabled account can be securely erased while history stays attributable | Tested |
@@ -187,15 +188,15 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 6.2-1 | Define RPO and RTO for critical systems. | docs/backup-and-recovery.md: RPO and RTO | Written document or procedure (not testable by running code) | Documented |
-| 6.2-2 | Document and test disaster recovery procedures. | Recovery procedure and automated drill (tests/ops.sh) | restore test rebuilds a database from the offsite copy and queries it; disaster drill: parts table and uploaded files destroyed, all recovered from the offsite copy | Tested |
-| 6.2-3 | Maintain redundant infrastructure where required. | Two API instances with failover in nginx. *Note: Database, proxy and host are single instances; the reasoning is in docs/backup-and-recovery.md* | the service keeps answering while one application instance is down | Tested |
+| 6.2-2 | Document and test disaster recovery procedures. | Recovery procedure (`docs/backup-and-recovery.md`), `scripts/restore.sh`, worker `restore-test` | automated worker `restore-test` from offsite copy verified (`phase2_app_checks.mjs`); staging destructive `ops.sh` drill pending Stage 6.3 | Tested |
+| 6.2-3 | Maintain redundant infrastructure where required. | Two `api` replicas with Nginx failover (`proxy_api.inc`). **Still open:** `db`, `web`, `worker`, `offsite`, and host are single instances | dual `api` containers running; proxy failover & DB standby/RTO documentation pending Stage 6.5 | Partial |
 
 ## 6.3 Security Awareness Training
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 6.3-1 | Train users on phishing, password hygiene, MFA, and incident reporting. | Guidance screen and docs/training.md | every user can open the awareness guidance | Tested |
-| 6.3-2 | Run periodic awareness campaigns and simulated phishing tests. | Campaign calendar; simulated phishing from the Users screen | simulated phishing campaign sends practice mail and records who clicked | Tested |
+| 6.3-2 | Run periodic awareness campaigns and simulated phishing tests. | Campaign calendar (`docs/training.md`) and built-in endpoint (`admin.ts`). **Still open:** Only demo accounts exist; no real human staff campaign or quiz has been run | feature exists in code (`GET/POST /api/awareness`), not yet executed with real participants (Stage 7.3) | Partial |
 
 ## 8 Compliance and Governance
 
