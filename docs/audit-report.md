@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 63 | 74.1% |
-| **Partial** | 20 | 23.5% |
+| **Implemented** | 65 | 76.5% |
+| **Partial** | 18 | 21.2% |
 | **Not verifiable** | 2 | 2.4% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -38,7 +38,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
 - **6.1-3 (IR contact lists & escalation paths):** *Confirmed Partial.* `docs/incident-response.md:15-26` uses demo accounts and `"to be filled"` placeholders with no phone numbers.
 - **6.2-3 (Redundant infrastructure):** *Confirmed Partial.* Only `api` has `replicas: 2` (`docker-compose.yml:57`); `db`, `web`, `worker`, `offsite`, and host are single points of failure.
 - **8-1 (Legal/regulatory requirements):** *Confirmed Partial.* `docs/compliance.md:5` notes Proclamations 1321/2024 and 958/2016 are secondary-source summaries not checked against the official Negarit Gazette.
-- **Additional findings discovered during live/static audit:** `1.2-2` (live end-to-end activation blocked from automated execution by PoW CAPTCHA gate), `1.3-5` (resolved Stage 1.2: password change rate limit bug), `1.3-6` (Docker Desktop NAT collapses all IPs to `172.20.0.1`), `1.5-3` (resolved Stage 1.1: `mfa/reset` `totpLastStep`), `2.5-2` (alerts mail only to Mailpit), `4.1-1` (resolved Stage 1.5: WebAuthn + `stock.csv` `kind` Zod schemas), `5.1-3` & `5.3-2` & `8-5` (`.git` missing from this workspace copy), `5.2-1` (passive ZAP Medium CSP `style-src 'unsafe-inline'` & `ops.sh` fails without `.git`), `6.3-2` & `8-3` (scheduled campaigns/audits not yet executed in real operations).
+- **Additional findings discovered during live/static audit:** `1.2-2` (live end-to-end activation blocked from automated execution by PoW CAPTCHA gate), `1.3-5` (resolved Stage 1.2: password change rate limit bug), `1.3-6` (Docker Desktop NAT collapses all IPs to `172.20.0.1`), `1.5-3` (resolved Stage 1.1: `mfa/reset` `totpLastStep`), `2.5-2` (alerts mail only to Mailpit), `4.1-1` (resolved Stage 1.5: WebAuthn + `stock.csv` `kind` Zod schemas), `5.1-3` & `5.3-2` (resolved Stages 0 & 2.5: local `.git` initialized and Semgrep/Gitleaks passed with 0 findings), `5.2-1` (Semgrep SAST passed 0 findings in Stage 2.5; ZAP active scan & Medium CSP `style-src 'unsafe-inline'` pending Stages 4.3/6.3), `8-5` (local git history exists, GitHub PR workflow pending push in Stage 7.5), `6.3-2` & `8-3` (scheduled campaigns/audits not yet executed in real operations).
 
 ---
 
@@ -270,13 +270,13 @@ All 56 mapped routes match `docs/api.md` cleanly.
 | 4.5-4 | Document and restrict exposed endpoints. | Implemented | `docs/api.md` matches all 56 mapped routes; `docker compose ps` exposes only `web` (8443/8080) & `mail` (8025) on `127.0.0.1` | None | — |
 | 5.1-1 | Follow secure coding standards (e.g., OWASP ASVS, OWASP Top 10). | Implemented | `docs/secure-development.md:3-20`, `backend/test/security.spec.ts` (19/19 passed), `README.md:61` & `backend/package.json` `pretest`, `audit-tmp/test_stage1_6_readme.mjs` | None | — |
 | 5.1-2 | Conduct peer code reviews with a security focus. | Partial | `.github/pull_request_template.md`, `docs/code-review.md:1-28` | Human peer review table explicitly blank (`"Not done yet"`) | Have human peer review `backend/src` and sign `docs/code-review.md` (`S`) |
-| 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Partial | `backend/src/crypto.ts:4-8`, `main.ts:62-64`, `scripts/setup.sh`, zero hardcoded secrets in `src/` | `.git` missing from this workspace copy so git-history Gitleaks claim cannot be verified here | Re-initialize/verify `.git` repo and run Gitleaks (`S`) |
-| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Partial | `tests/ops.sh:29,60-64`, `docs/test-results/zap-report.html` & `ops.tsv` | ZAP was passive-only (Low CORP resolved Stage 2.2; Medium inline-styles CSP & active scan pending Stages 2.5/4.3/6.3); `ops.sh` Semgrep/Gitleaks verification pending Stage 2.5 | Run `ops.sh` SAST/Gitleaks & active ZAP scan (`M`) |
+| 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Implemented | `backend/src/crypto.ts:4-8`, `main.ts:62-64`, `scripts/setup.sh`, `tests/ops.sh --scans`, `docs/test-results/static-scans.md`, `audit-tmp/test_stage2_5_scanners.mjs` (Gitleaks: `no leaks found`) | None | — |
+| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Partial | `tests/ops.sh --scans`, `docs/test-results/static-scans.md` (Semgrep: 0 findings across 561 rules / 96 files), `zap-report.html` (Low CORP fixed Stage 2.2) | Passive ZAP still flags Medium CSP `style-src 'unsafe-inline'` (Stage 4.3) and active ZAP DAST pending Stage 6.3 | Remove `style-src 'unsafe-inline'` & run active ZAP scan (`M`) |
 | 5.2-2 | Conduct dependency scanning for known vulnerabilities. | Implemented | Stage 2.4 `audit-tmp/test_stage2_4_audit.mjs`: `npm audit` -> **0 vulnerabilities** across `backend` (full & `--omit=dev`), `frontend`, and `tests` | None | — |
 | 5.2-3 | Perform penetration testing before major releases. | Partial | `docs/pentest-report.md:1-65`, `tests/e2e.mjs` | Author + AI self-assessment only, not an independent pentest | Arrange independent tester before production release (`M`) |
 | 5.2-4 | Integrate security checks into the CI/CD pipeline. | Partial | `.github/workflows/ci.yml:1-62` | Never executed on GitHub Actions; `.git` absent here | Push to GitHub and verify green CI run (`S`) |
 | 5.3-1 | Use staging environments for testing before production deployment. | Implemented | `README.md:62-64`, `scripts/deploy.sh`, `tests/ops.sh`, `.env.staging` support on isolated ports | None | — |
-| 5.3-2 | Maintain version control and reproducible builds. | Partial | `package-lock.json`, `npm ci`, SHA-256 pinned Docker base images | `.git` directory absent from this workspace copy | Restore/initialize git repository (`S`) |
+| 5.3-2 | Maintain version control and reproducible builds. | Implemented | `.git` (`main` + `hardening` branch), `package-lock.json`, `npm ci`, SHA-256 pinned Docker base images, `tests/ops.sh --scans` | None | — |
 | 5.3-3 | Implement rollback procedures and verified backups before deployment. | Implemented | `scripts/deploy.sh:18-52`, `scripts/rollback.sh:1-8` | None | — |
 | 6.1-1 | Define roles and responsibilities for incident handling. | Implemented | `docs/incident-response.md:3-11` | None | — |
 | 6.1-2 | Establish procedures for detection, containment, eradication, recovery, and post-incident review. | Implemented | `docs/incident-response.md:38-71` | None | — |
@@ -290,7 +290,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 | 8-2 | Maintain security policies and acceptable use policies. | Implemented | `docs/security-policy.md:1-38` | None (blank staff sign-off lines expected for policy template) | — |
 | 8-3 | Conduct periodic security reviews and audits. | Partial | `docs/compliance.md:20-31` | Calendar defined, but periodic audit records over time do not yet exist | Record first quarterly review & signed minutes (`S`) |
 | 8-4 | Track and remediate identified risks using a risk register. | Implemented | `docs/risk-register.md:1-20` (14 GuardedParts-specific risks R1–R14 tracked) | None | — |
-| 8-5 | Document change management procedures for security-relevant changes. | Partial | `docs/compliance.md:37-48`, `.github/pull_request_template.md` | Cites git commits & PR approvals as change records, neither present in this workspace copy | Restore git history and enforce PR reviews (`S`) |
+| 8-5 | Document change management procedures for security-relevant changes. | Partial | `docs/compliance.md:37-48`, `.github/pull_request_template.md`, local `.git` history on `hardening` branch | Local commits recorded; remote GitHub PR workflow not yet run until Stage 7.5 push | Push repo and enforce PR review on GitHub (`S`) |
 
 ---
 
@@ -300,7 +300,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 2. **High / High Grade Risk — `3-3` & `3-2` (`docker-compose.yml:103,124`):** Offsite backup runs on the same host over plaintext HTTP. **(Fix: S–M)**
 3. **High / High Grade Risk — `1.2-3` (`backend/src/auth.ts:73-80`, `scripts/setup.sh:50-51`):** Default CAPTCHA is browser-solved PoW without human verification; also blocks automated `1.2-2` verification without solving PoW. **(Fix: S)**
 4. **High / High Grade Risk — `5.1-2`, `5.2-4`, `6.1-3`:** Pre-existing open governance gaps—human peer review blank (`docs/code-review.md`), CI workflow never run on GitHub (`.github/workflows/ci.yml`), and IR contacts incomplete (`docs/incident-response.md`). **(Fix: S)**
-5. **Medium / Medium Grade Risk — `5.1-3`, `5.2-1`, `5.3-2`, `8-5`:** `.git` initialized locally in Stage 0, remote push/CI and `tests/ops.sh` Semgrep/Gitleaks verification remain pending Stages 2.5/7.5. **(Fix: S)**
+5. **Medium Grade Risk — (Mostly Resolved Stage 2.5) `5.2-1`, `8-5`:** `.git` initialized and `tests/ops.sh --scans` (Semgrep `0` findings + Gitleaks `no leaks`) now pass (`docs/test-results/static-scans.md`); active ZAP scan (`5.2-1`, Stage 6.3) and GitHub push/PRs (`8-5`, Stage 7.5) remain open. **(Fix: S–M)**
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium Grade Risk — (Resolved Stage 2.3) `3-7`:** Offsite S3 lifecycle expiration rule now configured in `backend/src/backup-store.ts` and verified live.
 8. **Medium / Low-Medium Grade Risk — `1.4-6`:** `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**

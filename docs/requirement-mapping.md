@@ -155,13 +155,13 @@
 |---|---|---|---|---|
 | 5.1-1 | Follow secure coding standards (e.g., OWASP ASVS, OWASP Top 10). | OWASP Top 10 mapping in docs/secure-development.md | unit tests of password, access, integrity and input rules | Tested |
 | 5.1-2 | Conduct peer code reviews with a security focus. | Review checklist (.github/pull_request_template.md); independent AI review recorded in docs/code-review.md. **Still open:** No person other than the author has reviewed the code: have a classmate do it and sign docs/code-review.md | Written document or procedure (not testable by running code) | Partial |
-| 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Secrets generated per install, ignored by git; startup fails without them | no credential in the git history (Gitleaks); secrets are generated per install | Tested |
+| 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Secrets generated per install, ignored by git; startup fails without them | Gitleaks (`tests/ops.sh --scans`, `docs/test-results/static-scans.md`, `test_stage2_5_scanners.mjs`) reports `no leaks found`; secrets generated per install | Tested |
 
 ## 5.2 Security Testing
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST) and OWASP ZAP baseline (DAST): tests/ops.sh and CI | static analysis (Semgrep) reports no finding; dynamic scan (OWASP ZAP baseline) reports no failure | Tested |
+| 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST) and OWASP ZAP (DAST): tests/ops.sh and CI. **Still open:** Passive ZAP scan flagged Medium CSP `style-src 'unsafe-inline'` and active scan has not run yet | Semgrep SAST (`test_stage2_5_scanners.mjs`) reports 0 findings (561 rules / 96 files); passive ZAP report exists with 1 Medium CSP item pending Stage 4.3/6.3 | Partial |
 | 5.2-2 | Conduct dependency scanning for known vulnerabilities. | npm audit across full and production trees (0 vulnerabilities in backend, frontend, and tests after Jest 30 upgrade and glob/minimatch overrides) | dependency scan (`test_stage2_4_audit.mjs`): 0 vulnerabilities in backend, frontend, and tests | Tested |
 | 5.2-3 | Perform penetration testing before major releases. | Scripted attack cases and scans, written up in docs/pentest-report.md. *Note: Self-assessment by the author, not an independent penetration test* | Written document or procedure (not testable by running code) | Documented |
 | 5.2-4 | Integrate security checks into the CI/CD pipeline. | .github/workflows/ci.yml: build, tests, SAST, secrets, dependencies, DAST. **Still open:** The workflow has never run on GitHub; its steps were run locally | Written document or procedure (not testable by running code) | Partial |
@@ -171,7 +171,7 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 5.3-1 | Use staging environments for testing before production deployment. | Separate staging stack; all tests run there | release to staging: backup proven restorable, then deploy and health check | Tested |
-| 5.3-2 | Maintain version control and reproducible builds. | Git, package-lock.json, npm ci, base images pinned by digest | Written document or procedure (not testable by running code) | Documented |
+| 5.3-2 | Maintain version control and reproducible builds. | Local Git (`main` / `hardening`), package-lock.json, npm ci, Docker base images pinned by SHA-256 digest | Git history verified cleanly by Gitleaks (`tests/ops.sh --scans`), pinned digests & lockfiles verified | Tested |
 | 5.3-3 | Implement rollback procedures and verified backups before deployment. | scripts/deploy.sh (verified backup, health check) and scripts/rollback.sh | release to staging: backup proven restorable, then deploy and health check; rollback to the previous images | Tested |
 
 ## 6.1 Incident Response Plan
