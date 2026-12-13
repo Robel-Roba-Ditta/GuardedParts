@@ -46,8 +46,18 @@ export function roleDecisionError(
   return null;
 }
 
-export const COMMON_PASSWORDS = [
-  'password', 'qwerty', '123456', 'letmein', 'welcome', 'admin', 'iloveyou', 'guardedparts', 'ethiopia', 'monkey', 'dragon',
+const COMMON_PASSWORDS = [
+  'password',
+  'qwerty',
+  '123456',
+  'letmein',
+  'welcome',
+  'admin',
+  'iloveyou',
+  'guardedparts',
+  'ethiopia',
+  'monkey',
+  'dragon',
 ];
 
 export function passwordProblems(pw: string, context: string[] = []): string[] {
@@ -59,8 +69,7 @@ export function passwordProblems(pw: string, context: string[] = []): string[] {
   if (!/[^A-Za-z0-9]/.test(pw)) problems.push('Add a symbol.');
   const low = pw.toLowerCase();
   if (COMMON_PASSWORDS.some((w) => low.includes(w))) problems.push('Avoid common words such as "password".');
-  if (context.some((c) => c.length >= 4 && low.includes(c.toLowerCase())))
-    problems.push('Do not include your name, username or email.');
+  if (context.some((c) => c.length >= 4 && low.includes(c.toLowerCase()))) problems.push('Do not include your name, username or email.');
   return problems;
 }
 

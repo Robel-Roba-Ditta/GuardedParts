@@ -2,7 +2,15 @@
  * Encrypted backup storage: a local copy and an object-locked offsite copy, each with a small
  * catalog file so a restore never depends on the database it is restoring.
  */
-import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, PutBucketLifecycleConfigurationCommand, PutObjectCommand, S3Client, type S3ClientConfig } from '@aws-sdk/client-s3';
+import {
+  CreateBucketCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutBucketLifecycleConfigurationCommand,
+  PutObjectCommand,
+  S3Client,
+  type S3ClientConfig,
+} from '@aws-sdk/client-s3';
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -36,15 +44,13 @@ export function buildS3Config(env: NodeJS.ProcessEnv = process.env): S3ClientCon
   const endpoint = env.OFFSITE_ENDPOINT?.trim() || '';
   const provider = env.OFFSITE_PROVIDER?.trim().toLowerCase() || '';
   if (!endpoint && provider !== 'aws') return null;
-  if (endpoint && !endpoint.startsWith('https://'))
-    throw new Error('OFFSITE_ENDPOINT must use https:// to encrypt backups in transit');
+  if (endpoint && !endpoint.startsWith('https://')) throw new Error('OFFSITE_ENDPOINT must use https:// to encrypt backups in transit');
   const cfg: S3ClientConfig = {
     region: env.OFFSITE_REGION?.trim() || 'us-east-1',
     forcePathStyle: endpoint ? env.OFFSITE_FORCE_PATH_STYLE !== 'false' : env.OFFSITE_FORCE_PATH_STYLE === 'true',
   };
   if (endpoint) cfg.endpoint = endpoint;
-  if (env.OFFSITE_KEY && env.OFFSITE_SECRET)
-    cfg.credentials = { accessKeyId: env.OFFSITE_KEY, secretAccessKey: env.OFFSITE_SECRET };
+  if (env.OFFSITE_KEY && env.OFFSITE_SECRET) cfg.credentials = { accessKeyId: env.OFFSITE_KEY, secretAccessKey: env.OFFSITE_SECRET };
   return cfg;
 }
 
@@ -68,12 +74,14 @@ export async function ensureBucket() {
         const name = (e as Error).name;
         if (name !== 'BucketAlreadyOwnedByYou' && name !== 'BucketAlreadyExists') throw e;
       }
-      await s3.send(new PutBucketLifecycleConfigurationCommand({
-        Bucket: BUCKET,
-        LifecycleConfiguration: {
-          Rules: [{ ID: 'expire-offsite-backups', Status: 'Enabled', Filter: { Prefix: '' }, Expiration: { Days: days } }],
-        },
-      }));
+      await s3.send(
+        new PutBucketLifecycleConfigurationCommand({
+          Bucket: BUCKET,
+          LifecycleConfiguration: {
+            Rules: [{ ID: 'expire-offsite-backups', Status: 'Enabled', Filter: { Prefix: '' }, Expiration: { Days: days } }],
+          },
+        }),
+      );
       return;
     } catch {
       await new Promise((r) => setTimeout(r, 2000));
@@ -92,10 +100,21 @@ export async function store(entry: Entry, sealed: Buffer, uploads: Buffer) {
   if (!s3) return false;
   const retain = new Date(Date.now() + LOCK_DAYS * 86_400_000);
   // The catalog goes last, so its presence means the copy is complete.
-  for (const [Key, Body] of [[entry.file, sealed], [entry.uploads!.file, uploads], [`${entry.file}.json`, Buffer.from(catalog)]] as const) {
-    await s3.send(new PutObjectCommand({
-      Bucket: BUCKET, Key, Body, ObjectLockMode: 'COMPLIANCE', ObjectLockRetainUntilDate: retain, ChecksumAlgorithm: 'SHA256',
-    }));
+  for (const [Key, Body] of [
+    [entry.file, sealed],
+    [entry.uploads!.file, uploads],
+    [`${entry.file}.json`, Buffer.from(catalog)],
+  ] as const) {
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: BUCKET,
+        Key,
+        Body,
+        ObjectLockMode: 'COMPLIANCE',
+        ObjectLockRetainUntilDate: retain,
+        ChecksumAlgorithm: 'SHA256',
+      }),
+    );
   }
   return true;
 }
@@ -117,7 +136,10 @@ export async function latestCatalog(): Promise<string | undefined> {
       ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (ContinuationToken);
   } else names.push(...(await readdir(DIR)));
-  return names.filter((n) => n.endsWith('.json')).sort().pop(); // names start with an ISO timestamp
+  return names
+    .filter((n) => n.endsWith('.json'))
+    .sort()
+    .pop(); // names start with an ISO timestamp
 }
 
 /** Rebuilds a data directory in `out` from the newest chain (offsite copy first). */

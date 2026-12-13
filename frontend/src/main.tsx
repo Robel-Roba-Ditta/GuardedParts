@@ -1,7 +1,21 @@
 import '@fontsource-variable/geist';
 import './index.css';
 import {
-  BellRing, ChartColumn, ClipboardList, DatabaseBackup, LayoutDashboard, LifeBuoy, LogOut, Menu, Moon, Package, ScrollText, Sun, UserCog, Users as UsersIcon, X,
+  BellRing,
+  ChartColumn,
+  ClipboardList,
+  DatabaseBackup,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  Moon,
+  Package,
+  ScrollText,
+  Sun,
+  UserCog,
+  Users as UsersIcon,
+  X,
 } from 'lucide-react';
 import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -15,7 +29,12 @@ import { BinCard, Parts, Reports, Requests, Today } from './pages/stock';
 import { Avatar, Dialog, Form, roleName } from './ui';
 
 export interface User {
-  id: number; username: string; fullName: string; email: string; role: string; permissions: string[];
+  id: number;
+  username: string;
+  fullName: string;
+  email: string;
+  role: string;
+  permissions: string[];
 }
 
 const IDLE_MINUTES = 15;
@@ -38,9 +57,17 @@ function ThemeToggle() {
   }, []);
   const next = theme === 'dark' ? 'light' : 'dark';
   return (
-    <button type="button" aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}
+    <button
+      type="button"
+      aria-label={`Switch to ${next} theme`}
+      title={`Switch to ${next} theme`}
       className="grid size-9 shrink-0 place-items-center rounded-lg text-[#b9c2e6] hover:bg-white/10 hover:text-white"
-      onClick={() => { localStorage.setItem('theme', next); document.documentElement.dataset.theme = next; setTheme(next); }}>
+      onClick={() => {
+        localStorage.setItem('theme', next);
+        document.documentElement.dataset.theme = next;
+        setTheme(next);
+      }}
+    >
       {theme === 'dark' ? <Sun aria-hidden="true" className="size-4" /> : <Moon aria-hidden="true" className="size-4" />}
     </button>
   );
@@ -49,8 +76,9 @@ function ThemeToggle() {
 /** Warns two minutes before the idle limit and keeps the server session alive while someone is working. */
 function IdleWatch({ onExpire }: { onExpire: () => void }) {
   const [warning, setWarning] = useState(false);
-  const active = useRef(Date.now());
+  const active = useRef(0);
   useEffect(() => {
+    active.current = Date.now();
     const touch = () => (active.current = Date.now());
     const events = ['keydown', 'pointerdown', 'scroll'] as const;
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
@@ -68,7 +96,16 @@ function IdleWatch({ onExpire }: { onExpire: () => void }) {
   return (
     <Dialog title="Still there?" open={warning} onClose={() => setWarning(false)}>
       <p className="mb-4 text-mute">You will be signed out in about two minutes.</p>
-      <button className="btn" onClick={() => { active.current = Date.now(); setWarning(false); void api.get('account'); }}>Stay signed in</button>
+      <button
+        className="btn"
+        onClick={() => {
+          active.current = Date.now();
+          setWarning(false);
+          void api.get('account');
+        }}
+      >
+        Stay signed in
+      </button>
     </Dialog>
   );
 }
@@ -77,8 +114,12 @@ function Shell({ user, signOut, reload }: { user: User; signOut: () => void; rel
   const has = (p: string) => user.permissions.includes(p);
   const location = useLocation();
   const main = useRef<HTMLElement>(null);
-  const [menu, setMenu] = useState(false);
-  useEffect(() => { main.current?.focus({ preventScroll: true }); window.scrollTo(0, 0); setMenu(false); }, [location.pathname]);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const menu = openPath === location.pathname;
+  useEffect(() => {
+    main.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
   const links = [
     ['/', 'Today', LayoutDashboard, true],
     ['/parts', 'Parts', Package, has('parts.read')],
@@ -93,30 +134,57 @@ function Shell({ user, signOut, reload }: { user: User; signOut: () => void; rel
   ] as const;
   return (
     <div className="lg:pl-64">
-      <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
+      <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-3 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        Skip to content
+      </a>
       <div className="sticky top-0 z-30 flex items-center gap-3 bg-navy px-4 py-3 text-white lg:hidden">
         <Mark className="size-8" />
         <span className="font-semibold">GuardedParts</span>
-        <button type="button" aria-expanded={menu} aria-controls="sidebar" aria-label={menu ? 'Close menu' : 'Open menu'}
-          className="ml-auto grid size-9 place-items-center rounded-lg hover:bg-white/10" onClick={() => setMenu(!menu)}>
+        <button
+          type="button"
+          aria-expanded={menu}
+          aria-controls="sidebar"
+          aria-label={menu ? 'Close menu' : 'Open menu'}
+          className="ml-auto grid size-9 place-items-center rounded-lg hover:bg-white/10"
+          onClick={() => setOpenPath(menu ? null : location.pathname)}
+        >
           {menu ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
         </button>
       </div>
-      {menu && <button type="button" aria-label="Close menu overlay" tabIndex={-1} className="fixed inset-0 top-14 z-30 bg-navy/60 lg:hidden" onClick={() => setMenu(false)} />}
-      <aside id="sidebar"
-        className={`fixed bottom-0 left-0 z-40 w-64 flex-col bg-navy px-3 pb-3 text-white lg:top-0 lg:flex ${menu ? 'top-14 flex' : 'hidden'}`}>
+      {menu && (
+        <button
+          type="button"
+          aria-label="Close menu overlay"
+          tabIndex={-1}
+          className="fixed inset-0 top-14 z-30 bg-navy/60 lg:hidden"
+          onClick={() => setOpenPath(null)}
+        />
+      )}
+      <aside
+        id="sidebar"
+        className={`fixed bottom-0 left-0 z-40 w-64 flex-col bg-navy px-3 pb-3 text-white lg:top-0 lg:flex ${menu ? 'top-14 flex' : 'hidden'}`}
+      >
         <div className="hidden items-center gap-3 px-2 py-5 lg:flex">
           <Mark />
           <span className="text-[1.05rem] font-semibold tracking-tight">GuardedParts</span>
         </div>
         <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto pt-3 lg:pt-0">
-          {links.filter((l) => l[3]).map(([to, label, Icon]) => (
-            <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenu(false)}
-              className={({ isActive }) => `flex items-center gap-3 rounded-control px-3 py-2.5 font-medium no-underline transition-colors ${isActive ? 'bg-white/12 text-white [&>svg]:text-amber' : 'text-[#b9c2e6] hover:bg-white/6 hover:text-white'}`}>
-              <Icon aria-hidden="true" className="size-[18px]" />
-              {label}
-            </NavLink>
-          ))}
+          {links
+            .filter((l) => l[3])
+            .map(([to, label, Icon]) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                onClick={() => setOpenPath(null)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-control px-3 py-2.5 font-medium no-underline transition-colors ${isActive ? 'bg-white/12 text-white [&>svg]:text-amber' : 'text-[#b9c2e6] hover:bg-white/6 hover:text-white'}`
+                }
+              >
+                <Icon aria-hidden="true" className="size-[18px]" />
+                {label}
+              </NavLink>
+            ))}
         </nav>
         <div className="mt-3 rounded-2xl bg-white/7 p-2">
           <Link to="/account" className="flex items-center gap-3 rounded-xl p-1.5 text-white no-underline hover:bg-white/10">
@@ -127,8 +195,13 @@ function Shell({ user, signOut, reload }: { user: User; signOut: () => void; rel
             </span>
           </Link>
           <div className="mt-1 flex items-center justify-between border-t border-white/10 pt-1">
-            <button type="button" onClick={signOut} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-[#b9c2e6] hover:bg-white/10 hover:text-white">
-              <LogOut aria-hidden="true" className="size-4" />Sign out
+            <button
+              type="button"
+              onClick={signOut}
+              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-medium text-[#b9c2e6] hover:bg-white/10 hover:text-white"
+            >
+              <LogOut aria-hidden="true" className="size-4" />
+              Sign out
             </button>
             <ThemeToggle />
           </div>
@@ -159,7 +232,7 @@ function Shell({ user, signOut, reload }: { user: User; signOut: () => void; rel
 const OPEN = ['/register', '/forgot', '/lost', '/reset', '/verify', '/mfa-reset', '/caught'];
 
 function App() {
-  const [user, setUser] = useState<User | null>();
+  const [user, setUser] = useState<User | null | undefined>(() => (OPEN.includes(window.location.pathname) ? null : undefined));
   const [notice, setNotice] = useState('');
   const [stepUp, setStepUp] = useState<(ok: boolean) => void>();
   const go = useNavigate();
@@ -181,20 +254,46 @@ function App() {
         if (message) setNotice(message);
       },
     });
-    if (!OPEN.includes(window.location.pathname)) void load();
-    else setUser(null);
-  }, [load]);
+    if (OPEN.includes(window.location.pathname)) return;
+    let active = true;
+    void api.get('account').then(
+      (res) => {
+        if (active) setUser(res.user);
+      },
+      () => {
+        if (active) setUser(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const enter = async () => { await load(); setNotice(''); go('/'); };
+  const enter = async () => {
+    await load();
+    setNotice('');
+    go('/');
+  };
   const signOut = useCallback(async () => {
     await api.post('auth/logout').catch(() => {});
     setUser(null);
     go('/');
   }, [go]);
-  const expire = useCallback(() => { setNotice('You were signed out after 15 minutes without activity.'); void signOut(); }, [signOut]);
-  const finishStepUp = (ok: boolean) => { stepUp?.(ok); setStepUp(undefined); };
+  const expire = useCallback(() => {
+    setNotice('You were signed out after 15 minutes without activity.');
+    void signOut();
+  }, [signOut]);
+  const finishStepUp = (ok: boolean) => {
+    stepUp?.(ok);
+    setStepUp(undefined);
+  };
 
-  if (user === undefined) return <p className="grid min-h-dvh place-items-center text-mute" role="status">Loading…</p>;
+  if (user === undefined)
+    return (
+      <p className="grid min-h-dvh place-items-center text-mute" role="status">
+        Loading…
+      </p>
+    );
   return (
     <>
       {user && !OPEN.includes(pathname) ? (
@@ -217,9 +316,18 @@ function App() {
         </Routes>
       )}
       <Dialog title="Confirm it is you" open={!!stepUp} onClose={() => finishStepUp(false)}>
-        <p className="mb-4 text-mute">This action needs a fresh code from your authenticator app. Wait for a new code if you just used one.</p>
-        <Form fields={[{ name: 'code', label: '6-digit code', autoComplete: 'one-time-code', code: true, ...rules.otp }]} submit="Confirm" wide
-          onSubmit={async (v) => { await api.post('auth/step-up', v); finishStepUp(true); }} />
+        <p className="mb-4 text-mute">
+          This action needs a fresh code from your authenticator app. Wait for a new code if you just used one.
+        </p>
+        <Form
+          fields={[{ name: 'code', label: '6-digit code', autoComplete: 'one-time-code', code: true, ...rules.otp }]}
+          submit="Confirm"
+          wide
+          onSubmit={async (v) => {
+            await api.post('auth/step-up', v);
+            finishStepUp(true);
+          }}
+        />
       </Dialog>
     </>
   );

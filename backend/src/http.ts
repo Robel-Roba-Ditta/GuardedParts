@@ -1,6 +1,13 @@
 import {
-  ArgumentsHost, CanActivate, Catch, ExceptionFilter, ExecutionContext, HttpException, Injectable, Logger,
-  SetMetadata, createParamDecorator,
+  ArgumentsHost,
+  CanActivate,
+  Catch,
+  ExceptionFilter,
+  ExecutionContext,
+  HttpException,
+  Injectable,
+  Logger,
+  SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Session, User } from '@prisma/client';
@@ -12,10 +19,10 @@ import { Permission, can } from './policy';
 
 export type Req = Request & { user: User; session: Session };
 
-export const IDLE_MS = 15 * 60_000;
+const IDLE_MS = 15 * 60_000;
 export const ACCESS_MS = 10 * 60_000;
-export const ABSOLUTE_MS = 8 * 3_600_000;
-export const STEP_UP_MS = 5 * 60_000;
+const ABSOLUTE_MS = 8 * 3_600_000;
+const STEP_UP_MS = 5 * 60_000;
 
 /** Route metadata. Every route needs a session with MFA unless it says otherwise. */
 export const Public = () => SetMetadata('public', true);
@@ -23,8 +30,6 @@ export const BeforeMfa = () => SetMetadata('beforeMfa', true);
 export const Allow = (p: Permission) => SetMetadata('permission', p);
 /** Requires an authenticator code entered within the last five minutes. */
 export const StepUp = () => SetMetadata('stepUp', true);
-
-export const Me = createParamDecorator((_: unknown, ctx: ExecutionContext) => ctx.switchToHttp().getRequest<Req>().user);
 
 export const fail = (status: number, message: string, code?: string) => new HttpException({ message, code }, status);
 
@@ -38,7 +43,10 @@ export function parse<T extends z.ZodTypeAny>(schema: T, value: unknown): z.infe
 export const idParam = (v: string) => parse(z.coerce.number().int().positive(), v);
 
 export function normalizeIp(raw: string): string {
-  return raw.trim().replace(/^::ffff:/i, '').slice(0, 64);
+  return raw
+    .trim()
+    .replace(/^::ffff:/i, '')
+    .slice(0, 64);
 }
 
 function ipv4Int(ip: string): number | null {
@@ -49,7 +57,7 @@ function ipv4Int(ip: string): number | null {
     if (!/^\d{1,3}$/.test(p)) return null;
     const v = Number(p);
     if (v > 255) return null;
-    n = (n * 256) + v;
+    n = n * 256 + v;
   }
   return n >>> 0;
 }
@@ -96,10 +104,13 @@ export class RateLimiter {
       if (record) await db.rateHit.create({ data: { key: bucket } });
     };
     if (bucket.startsWith('api:') || !record) return count(this.db);
-    await this.db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(1003, hashtext(${bucket}))`;
-      await count(tx);
-    }, { maxWait: 10_000, timeout: 10_000 });
+    await this.db.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(1003, hashtext(${bucket}))`;
+        await count(tx);
+      },
+      { maxWait: 10_000, timeout: 10_000 },
+    );
   }
 }
 
@@ -129,7 +140,9 @@ export class Sessions {
     const csrf = randomToken();
     await this.db.session.create({
       data: {
-        userId, mfaDone, csrf: sealSecret(csrf),
+        userId,
+        mfaDone,
+        csrf: sealSecret(csrf),
         mfaAt: freshCode ? new Date() : null,
         accessHash: sha256(access),
         refreshHash: sha256(refresh),
@@ -152,7 +165,12 @@ export class Sessions {
 
 @Injectable()
 export class Guard implements CanActivate {
-  constructor(private reflector: Reflector, private db: Db, private audit: Audit, private limiter: RateLimiter) {}
+  constructor(
+    private reflector: Reflector,
+    private db: Db,
+    private audit: Audit,
+    private limiter: RateLimiter,
+  ) {}
 
   async canActivate(ctx: ExecutionContext) {
     const req = ctx.switchToHttp().getRequest<Req>();
@@ -160,17 +178,13 @@ export class Guard implements CanActivate {
     const unsafe = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
 
     await this.limiter.hit(`api:${clientIp(req)}`, 600, 60_000);
-    if (unsafe && req.headers.origin && req.headers.origin !== process.env.APP_ORIGIN)
-      throw fail(403, 'Request origin is not allowed.');
+    if (unsafe && req.headers.origin && req.headers.origin !== process.env.APP_ORIGIN) throw fail(403, 'Request origin is not allowed.');
     if (meta<boolean>('public')) return true;
 
     const token = req.cookies?.['__Host-access'];
-    const session = token
-      ? await this.db.session.findUnique({ where: { accessHash: sha256(token) }, include: { user: true } })
-      : null;
+    const session = token ? await this.db.session.findUnique({ where: { accessHash: sha256(token) }, include: { user: true } }) : null;
     const now = Date.now();
-    if (!session || session.revokedAt || !session.user.active || session.expiresAt.getTime() < now)
-      throw fail(401, 'Sign in to continue.');
+    if (!session || session.revokedAt || !session.user.active || session.expiresAt.getTime() < now) throw fail(401, 'Sign in to continue.');
     if (now - session.lastSeenAt.getTime() > IDLE_MS) {
       await this.db.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
       throw fail(401, 'You were signed out after 15 minutes without activity.', 'IDLE');
@@ -188,8 +202,12 @@ export class Guard implements CanActivate {
     if (permission && !can(session.user.role, permission)) {
       const where = `${req.method} ${req.path}`;
       await this.audit.record({
-        category: 'access', action: 'authorization', result: 'denied',
-        username: session.user.username, ip: clientIp(req), detail: { permission, where },
+        category: 'access',
+        action: 'authorization',
+        result: 'denied',
+        username: session.user.username,
+        ip: clientIp(req),
+        detail: { permission, where },
       });
       const denials = await this.db.rateHit.count({
         where: { key: `deny:${session.userId}`, at: { gt: new Date(now - 600_000) } },
@@ -200,7 +218,10 @@ export class Guard implements CanActivate {
     }
     if (permission)
       await this.audit.record({
-        category: 'access', action: 'authorization', username: session.user.username, ip: clientIp(req),
+        category: 'access',
+        action: 'authorization',
+        username: session.user.username,
+        ip: clientIp(req),
         detail: { permission, where: `${req.method} ${req.path}` },
       });
     if (meta<boolean>('stepUp') && (!session.mfaAt || now - session.mfaAt.getTime() > STEP_UP_MS))
@@ -233,15 +254,29 @@ export class ErrorFilter implements ExceptionFilter {
     }
     const reference = randomToken(6);
     this.log.error(`${reference} ${(err as Error).stack ?? err}`);
-    void pushToLoki(process.env.LOKI_URL, 'guardedparts-api', 'api', [{
-      at: new Date(),
-      labels: { category: 'system', result: 'failed', level: 'error' },
-      payload: { at: new Date().toISOString(), action: 'service.failure', reference, method: req.method, path: req.path, message: String((err as Error).message) },
-    }]).catch(() => undefined);
-    void this.audit.record({
-      category: 'system', action: 'service.failure', result: 'failed',
-      username: req.user?.username, detail: { reference, message: String((err as Error).message) },
-    }).catch(() => undefined);
+    void pushToLoki(process.env.LOKI_URL, 'guardedparts-api', 'api', [
+      {
+        at: new Date(),
+        labels: { category: 'system', result: 'failed', level: 'error' },
+        payload: {
+          at: new Date().toISOString(),
+          action: 'service.failure',
+          reference,
+          method: req.method,
+          path: req.path,
+          message: String((err as Error).message),
+        },
+      },
+    ]).catch(() => undefined);
+    void this.audit
+      .record({
+        category: 'system',
+        action: 'service.failure',
+        result: 'failed',
+        username: req.user?.username,
+        detail: { reference, message: String((err as Error).message) },
+      })
+      .catch(() => undefined);
     res.status(500).json({ message: `Something went wrong. Quote reference ${reference} to support.` });
   }
 }

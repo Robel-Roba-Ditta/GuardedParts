@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -23,14 +23,14 @@
   --color-bad: #c0263c;
   --color-bad-soft: #fde8eb;
   --color-navy: #0e1534;
-  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
   --radius-card: 1.125rem;
   --radius-control: 0.7rem;
   --shadow-card: 0 1px 2px rgb(15 22 51 / 0.04), 0 8px 24px -12px rgb(15 22 51 / 0.12);
   --shadow-pop: 0 30px 70px -20px rgb(9 14 36 / 0.45);
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   --color-canvas: #0a0f22;
   --color-surface: #111833;
   --color-raised: #172041;
@@ -54,29 +54,75 @@
 }
 
 @layer base {
-  body { @apply bg-canvas text-ink font-sans text-sm leading-relaxed antialiased; }
-  h1 { @apply text-[1.65rem] font-semibold tracking-tight leading-tight; }
-  h2 { @apply text-base font-semibold tracking-tight; }
-  h3 { @apply text-sm font-semibold; }
-  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-  input:not([type="file"]), select, textarea {
+  body {
+    @apply bg-canvas text-ink font-sans text-sm leading-relaxed antialiased;
+  }
+  h1 {
+    @apply text-[1.65rem] font-semibold tracking-tight leading-tight;
+  }
+  h2 {
+    @apply text-base font-semibold tracking-tight;
+  }
+  h3 {
+    @apply text-sm font-semibold;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  input:not([type='file']),
+  select,
+  textarea {
     @apply w-full rounded-control border border-edge bg-surface px-3.5 py-2.5 text-sm text-ink transition-[border-color,box-shadow];
   }
-  input:focus, select:focus, textarea:focus { @apply border-brand outline-none; box-shadow: 0 0 0 4px var(--color-brand-soft); }
-  input::placeholder { color: var(--color-mute); opacity: 0.8; }
-  input[type="file"] { @apply w-full rounded-control border border-dashed border-edge bg-raised p-3 text-sm; }
-  input[type="file"]::file-selector-button { @apply mr-3 cursor-pointer rounded-lg border-0 bg-brand-soft px-3 py-1.5 font-medium text-brand; }
-  button { cursor: pointer; }
-  button:disabled { cursor: not-allowed; }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    @apply border-brand outline-none;
+    box-shadow: 0 0 0 4px var(--color-brand-soft);
+  }
+  input::placeholder {
+    color: var(--color-mute);
+    opacity: 0.8;
+  }
+  input[type='file'] {
+    @apply w-full rounded-control border border-dashed border-edge bg-raised p-3 text-sm;
+  }
+  input[type='file']::file-selector-button {
+    @apply mr-3 cursor-pointer rounded-lg border-0 bg-brand-soft px-3 py-1.5 font-medium text-brand;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
   dialog {
     @apply m-auto max-h-[calc(100dvh-2rem)] w-[min(30rem,calc(100vw-2rem))] overflow-auto rounded-card border border-line bg-surface p-0 text-ink shadow-pop;
   }
-  dialog::backdrop { background: rgb(9 14 36 / 0.55); backdrop-filter: blur(4px); }
-  dialog[open] { animation: rise 0.18s ease-out; }
+  dialog::backdrop {
+    background: rgb(9 14 36 / 0.55);
+    backdrop-filter: blur(4px);
+  }
+  dialog[open] {
+    animation: rise 0.18s ease-out;
+  }
 }
 
-@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-control border border-transparent bg-brand px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-on-brand no-underline transition-colors hover:bg-brand-strong disabled:opacity-50;
@@ -84,18 +130,39 @@
 @utility btn-alt {
   @apply inline-flex items-center justify-center gap-2 rounded-control border border-edge bg-surface px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-ink no-underline transition-colors hover:border-brand hover:text-brand disabled:opacity-50;
 }
-@utility btn-sm { @apply px-3 py-1.5 text-[13px]; }
-@utility card { @apply rounded-card border border-line bg-surface shadow-card; }
-@utility link { @apply font-medium text-ink no-underline hover:text-brand hover:underline underline-offset-4; }
-@utility nums { font-variant-numeric: tabular-nums; }
+@utility btn-sm {
+  @apply px-3 py-1.5 text-[13px];
+}
+@utility card {
+  @apply rounded-card border border-line bg-surface shadow-card;
+}
+@utility link {
+  @apply font-medium text-ink no-underline hover:text-brand hover:underline underline-offset-4;
+}
+@utility nums {
+  font-variant-numeric: tabular-nums;
+}
 
 @layer components {
-  .data-table { @apply w-full border-collapse text-left; }
-  .data-table th { @apply border-b border-line bg-raised px-4 py-3 text-xs font-medium whitespace-nowrap text-mute; }
-  .data-table td { @apply border-b border-line px-4 py-3 align-middle; }
-  .data-table tbody tr { @apply transition-colors hover:bg-raised; }
-  .data-table tbody tr:last-child td { border-bottom: 0; }
-  .shelf { @apply inline-flex items-center rounded-md bg-amber px-2 py-0.5 text-[13px] font-bold whitespace-nowrap nums; color: #241800; }
+  .data-table {
+    @apply w-full border-collapse text-left;
+  }
+  .data-table th {
+    @apply border-b border-line bg-raised px-4 py-3 text-xs font-medium whitespace-nowrap text-mute;
+  }
+  .data-table td {
+    @apply border-b border-line px-4 py-3 align-middle;
+  }
+  .data-table tbody tr {
+    @apply transition-colors hover:bg-raised;
+  }
+  .data-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .shelf {
+    @apply inline-flex items-center rounded-md bg-amber px-2 py-0.5 text-[13px] font-bold whitespace-nowrap nums;
+    color: #241800;
+  }
 }
 
 /* Edge adds its own reveal icon; the form already has a labelled Show button. */

@@ -74,10 +74,12 @@ describe('offsite catalog', () => {
     process.env.OFFSITE_SECRET = 'test';
     jest.resetModules();
     const { S3Client } = require('@aws-sdk/client-s3');
-    const send = jest.spyOn(S3Client.prototype, 'send').mockImplementation((async (command: { input: { ContinuationToken?: string } }) =>
-      command.input.ContinuationToken
-        ? { Contents: [{ Key: '2026-12-02-full.enc.json' }], IsTruncated: false }
-        : { Contents: [{ Key: '2026-11-01-full.enc.json' }], IsTruncated: true, NextContinuationToken: 'next' }) as never);
+    const send = jest
+      .spyOn(S3Client.prototype, 'send')
+      .mockImplementation((async (command: { input: { ContinuationToken?: string } }) =>
+        command.input.ContinuationToken
+          ? { Contents: [{ Key: '2026-12-02-full.enc.json' }], IsTruncated: false }
+          : { Contents: [{ Key: '2026-11-01-full.enc.json' }], IsTruncated: true, NextContinuationToken: 'next' }) as never);
     const { latestCatalog } = require('../src/backup-store');
     expect(await latestCatalog()).toBe('2026-12-02-full.enc.json');
     expect(send).toHaveBeenCalledTimes(2);
@@ -156,18 +158,30 @@ describe('registration enumeration prevention', () => {
       const ctrl = new AuthController(db as never, audit as never, mail as never, limiter as never, sessions as never);
       const req = { ip: '127.0.0.1' } as never;
 
-      const emailHit = await ctrl.register({
-        username: 'fresh.name', email: 'real@guardedparts.local', fullName: 'Test Person',
-        password: 'Tr7!vexed-Otter-lamp', captcha: 'mock-token',
-      }, req);
+      const emailHit = await ctrl.register(
+        {
+          username: 'fresh.name',
+          email: 'real@guardedparts.local',
+          fullName: 'Test Person',
+          password: 'Tr7!vexed-Otter-lamp',
+          captcha: 'mock-token',
+        },
+        req,
+      );
       expect(mail.send).toHaveBeenCalledTimes(1);
       expect(mail.send).toHaveBeenCalledWith('real@guardedparts.local', expect.any(String), expect.stringContaining('email address'));
 
       mail.send.mockClear();
-      const userHit = await ctrl.register({
-        username: 'real.user', email: 'attacker@evil.example', fullName: 'Test Person',
-        password: 'Tr7!vexed-Otter-lamp', captcha: 'mock-token',
-      }, req);
+      const userHit = await ctrl.register(
+        {
+          username: 'real.user',
+          email: 'attacker@evil.example',
+          fullName: 'Test Person',
+          password: 'Tr7!vexed-Otter-lamp',
+          captcha: 'mock-token',
+        },
+        req,
+      );
       expect(mail.send).not.toHaveBeenCalled();
       expect(userHit).toEqual(emailHit);
       expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'register.collision', result: 'denied' }));
@@ -203,11 +217,19 @@ describe('offline breached-password fallback', () => {
     process.env.HIBP_FAIL_MODE = 'fallback';
     const { Logger } = require('@nestjs/common');
     const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
-    const fetchMock = jest.spyOn(global, 'fetch').mockRejectedValue(Object.assign(new Error('network down'), { cause: { code: 'ENOTFOUND' } }));
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValue(Object.assign(new Error('network down'), { cause: { code: 'ENOTFOUND' } }));
     try {
       const { assertGoodPassword } = require('../src/auth');
-      await expect(assertGoodPassword('P@ssw0rd1234!', ['test'])).rejects.toMatchObject({ status: 400, response: expect.objectContaining({ message: expect.stringMatching(/breach/i) }) });
-      await expect(assertGoodPassword('Summer2024!@#', ['test'])).rejects.toMatchObject({ status: 400, response: expect.objectContaining({ message: expect.stringMatching(/breach/i) }) });
+      await expect(assertGoodPassword('P@ssw0rd1234!', ['test'])).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({ message: expect.stringMatching(/breach/i) }),
+      });
+      await expect(assertGoodPassword('Summer2024!@#', ['test'])).rejects.toMatchObject({
+        status: 400,
+        response: expect.objectContaining({ message: expect.stringMatching(/breach/i) }),
+      });
       await expect(assertGoodPassword('Qx9!mZp#4kLr7vW2', ['test'])).resolves.toBeUndefined();
       expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('fail_mode=fallback'));
 
@@ -217,8 +239,10 @@ describe('offline breached-password fallback', () => {
     } finally {
       fetchMock.mockRestore();
       warnSpy.mockRestore();
-      if (prevHibp === undefined) delete process.env.HIBP; else process.env.HIBP = prevHibp;
-      if (prevMode === undefined) delete process.env.HIBP_FAIL_MODE; else process.env.HIBP_FAIL_MODE = prevMode;
+      if (prevHibp === undefined) delete process.env.HIBP;
+      else process.env.HIBP = prevHibp;
+      if (prevMode === undefined) delete process.env.HIBP_FAIL_MODE;
+      else process.env.HIBP_FAIL_MODE = prevMode;
     }
   });
 });
@@ -279,21 +303,30 @@ describe('reCAPTCHA v3 & PoW hardening', () => {
       delete process.env.RECAPTCHA_SECRET;
       const audit = { record: jest.fn().mockResolvedValue(undefined) };
       const ctrl = new AuthController({ user: {}, retiredName: {} } as never, audit as never, {} as never, limiter as never, {} as never);
-      await expect(ctrl.register({
-        username: 'hp.user', email: 'hp@example.com', fullName: 'Test Person',
-        password: 'Tr7!vexed-Otter-lamp', website: 'http://spam.example', captcha: 'x',
-      }, { ip: '127.0.0.1' } as never)).rejects.toMatchObject({ status: 400 });
+      await expect(
+        ctrl.register(
+          {
+            username: 'hp.user',
+            email: 'hp@example.com',
+            fullName: 'Test Person',
+            password: 'Tr7!vexed-Otter-lamp',
+            website: 'http://spam.example',
+            captcha: 'x',
+          },
+          { ip: '127.0.0.1' } as never,
+        ),
+      ).rejects.toMatchObject({ status: 400 });
       expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'register.honeypot', result: 'denied' }));
 
       // Minimum time-to-submit check on fallback challenge
       process.env.CAPTCHA_MIN_MS = '2000';
       const solveSpy = jest.spyOn(policy, 'solves').mockReturnValue(true);
       try {
-        const fastExpires = Date.now() + (10 * 60_000) - 200; // only 200ms since issued
+        const fastExpires = Date.now() + 10 * 60_000 - 200; // only 200ms since issued
         const fastTok = `s1.${fastExpires}.${hmac(`captcha:s1:${fastExpires}`)}.0`;
         await expect(assertHuman(fastTok, 'register', '127.0.0.1', limiter)).rejects.toMatchObject({ status: 400 });
 
-        const okExpires = Date.now() + (10 * 60_000) - 2500; // 2500ms >= 2000ms
+        const okExpires = Date.now() + 10 * 60_000 - 2500; // 2500ms >= 2000ms
         const okTok = `s2.${okExpires}.${hmac(`captcha:s2:${okExpires}`)}.0`;
         await expect(assertHuman(okTok, 'register', '127.0.0.1', limiter)).resolves.toBeUndefined();
       } finally {
@@ -302,9 +335,12 @@ describe('reCAPTCHA v3 & PoW hardening', () => {
     } finally {
       fetchMock.mockRestore();
       warnSpy.mockRestore();
-      if (prevSecret === undefined) delete process.env.RECAPTCHA_SECRET; else process.env.RECAPTCHA_SECRET = prevSecret;
-      if (prevScore === undefined) delete process.env.RECAPTCHA_MIN_SCORE; else process.env.RECAPTCHA_MIN_SCORE = prevScore;
-      if (prevMin === undefined) delete process.env.CAPTCHA_MIN_MS; else process.env.CAPTCHA_MIN_MS = prevMin;
+      if (prevSecret === undefined) delete process.env.RECAPTCHA_SECRET;
+      else process.env.RECAPTCHA_SECRET = prevSecret;
+      if (prevScore === undefined) delete process.env.RECAPTCHA_MIN_SCORE;
+      else process.env.RECAPTCHA_MIN_SCORE = prevScore;
+      if (prevMin === undefined) delete process.env.CAPTCHA_MIN_MS;
+      else process.env.CAPTCHA_MIN_MS = prevMin;
     }
   });
 });
@@ -313,9 +349,7 @@ describe('passkey removal ownership scoping', () => {
   it('deletes only passkey owned by authenticated user and logs passkey.removed', async () => {
     const { AccountController } = require('../src/auth');
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const deleteMany = jest.fn()
-      .mockResolvedValueOnce({ count: 0 })
-      .mockResolvedValueOnce({ count: 1 });
+    const deleteMany = jest.fn().mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
     const ctrl = new AccountController({ passkey: { deleteMany } } as never, audit as never, {} as never, {} as never, {} as never);
     const req = { user: { id: 42, username: 'samuel.tech' }, ip: '127.0.0.1' } as never;
 
@@ -330,17 +364,37 @@ describe('alert routing, webhook signing, and SMTP config', () => {
   it('routes alerts by severity and escalation tier and signs outbound webhook payloads', async () => {
     const { buildSmtpConfig, postAlertWebhook, routeAlert } = require('../src/core');
     expect(routeAlert('medium', false)).toMatchObject({ roles: ['AUDITOR'], webhookTier: 'primary', includeEscalationContacts: false });
-    expect(routeAlert('critical', false)).toMatchObject({ roles: ['AUDITOR', 'ADMIN'], webhookTier: 'all', includeEscalationContacts: false });
+    expect(routeAlert('critical', false)).toMatchObject({
+      roles: ['AUDITOR', 'ADMIN'],
+      webhookTier: 'all',
+      includeEscalationContacts: false,
+    });
     expect(routeAlert('high', true)).toMatchObject({ roles: ['ADMIN'], webhookTier: 'escalation', includeEscalationContacts: true });
 
-    const smtp = buildSmtpConfig({ SMTP_HOST: 'smtp.example.org', SMTP_PORT: '587', SMTP_SECURE: 'false', SMTP_REQUIRE_TLS: 'true', SMTP_USER: 'u', SMTP_PASS: 'p' });
+    const smtp = buildSmtpConfig({
+      SMTP_HOST: 'smtp.example.org',
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+      SMTP_REQUIRE_TLS: 'true',
+      SMTP_USER: 'u',
+      SMTP_PASS: 'p',
+    });
     expect(smtp).toMatchObject({ host: 'smtp.example.org', port: 587, secure: false, requireTLS: true, auth: { user: 'u', pass: 'p' } });
 
     const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, status: 200 } as Response);
     try {
-      await postAlertWebhook('https://hooks.example.test/alerts', {
-        id: 7, type: 'failed-logins', severity: 'high', message: 'Locked', escalated: false, at: new Date('2026-12-13T00:00:00Z'),
-      }, { ALERT_WEBHOOK_SECRET: 'hook-secret', ALERT_WEBHOOK_CHAT_ID: 'chat-1' });
+      await postAlertWebhook(
+        'https://hooks.example.test/alerts',
+        {
+          id: 7,
+          type: 'failed-logins',
+          severity: 'high',
+          message: 'Locked',
+          escalated: false,
+          at: new Date('2026-12-13T00:00:00Z'),
+        },
+        { ALERT_WEBHOOK_SECRET: 'hook-secret', ALERT_WEBHOOK_CHAT_ID: 'chat-1' },
+      );
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('https://hooks.example.test/alerts');
@@ -396,7 +450,13 @@ describe('session CSRF, challenge, and device metadata encryption at rest', () =
     const create = jest.fn().mockResolvedValue(undefined);
     const cookie = jest.fn();
     const sessions = new Sessions({ session: { create } } as never);
-    await sessions.start({ cookie } as never, { ip: '127.0.0.1', headers: { 'user-agent': 'Mozilla/5.0 UnitTest' } } as never, 1, true, true);
+    await sessions.start(
+      { cookie } as never,
+      { ip: '127.0.0.1', headers: { 'user-agent': 'Mozilla/5.0 UnitTest' } } as never,
+      1,
+      true,
+      true,
+    );
     const arg = create.mock.calls[0][0].data;
     expect(arg.csrf).toMatch(/^enc:[A-Za-z0-9+/=]+$/);
     expect(arg.userAgent).toMatch(/^enc:[A-Za-z0-9+/=]+$/);

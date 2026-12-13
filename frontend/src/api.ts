@@ -1,5 +1,9 @@
-export class ApiError extends Error {
-  constructor(public status: number, message: string, public code?: string) {
+class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public code?: string,
+  ) {
     super(message);
   }
 }
@@ -36,7 +40,13 @@ const refresh = (retry: () => Promise<Response>) =>
 async function request(method: string, path: string, body?: unknown): Promise<Response> {
   const go = () => send(method, path, body);
   let res = await go();
-  const peek = async () => (res.ok ? {} : await res.clone().json().catch(() => ({})));
+  const peek = async () =>
+    res.ok
+      ? {}
+      : await res
+          .clone()
+          .json()
+          .catch(() => ({}));
   let info = await peek();
   if (res.status === 401 && (!info.code || info.code === 'REFRESH') && path !== 'auth/login') {
     res = await refresh(go);
@@ -50,7 +60,8 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
     lastRequestAt = Date.now();
     return res;
   }
-  if (res.status === 401 && info.code !== 'BAD_CODE' && path !== 'auth/login') hooks.signedOut(info.code === 'IDLE' ? info.message : undefined);
+  if (res.status === 401 && info.code !== 'BAD_CODE' && path !== 'auth/login')
+    hooks.signedOut(info.code === 'IDLE' ? info.message : undefined);
   throw new ApiError(res.status, info.message ?? 'The server could not be reached. Try again.', info.code);
 }
 

@@ -1,5 +1,12 @@
 node_modules
 dist
 .env
+.env.*
+!.env.example
 uploads
+certs
+*.pem
+*.key
+*.p12
 test
+.git

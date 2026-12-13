@@ -28,7 +28,11 @@ async function checkLogHead(file: string) {
   if (!logHead || Date.now() - Date.parse(logHead.at) >= KEEP_LOGS) return;
   const row = await db.auditLog.findUnique({ where: { id: logHead.id } });
   if (row?.hash !== logHead.hash)
-    await audit.alert('log-tampering', 'critical', `Audit entry ${logHead.id}, recorded offsite with backup ${file}, is missing or changed.`);
+    await audit.alert(
+      'log-tampering',
+      'critical',
+      `Audit entry ${logHead.id}, recorded offsite with backup ${file}, is missing or changed.`,
+    );
 }
 
 async function backup(job: BackupRun) {
@@ -58,9 +62,21 @@ async function backup(job: BackupRun) {
     await run('tar', ['-czf', filesTar, '-C', process.env.UPLOAD_DIR!, '.']);
     const sealedFiles = encrypt(await readFile(filesTar), backupKey());
     const uploads = { file: `${file}.files`, sha256: sha256(sealedFiles) };
-    const offsite = await store({ file, type, parent: parent?.file ?? null, sha256: sha256(sealed), logHead, uploads }, sealed, sealedFiles);
+    const offsite = await store(
+      { file, type, parent: parent?.file ?? null, sha256: sha256(sealed), logHead, uploads },
+      sealed,
+      sealedFiles,
+    );
     await copyFile(join(data, 'backup_manifest'), join(DIR, `${file}.manifest`));
-    return { type, parentId: parent?.id ?? null, file, sha256: sha256(sealed), size: sealed.length, offsite, message: offsite ? 'Stored locally and offsite' : 'Stored locally only' };
+    return {
+      type,
+      parentId: parent?.id ?? null,
+      file,
+      sha256: sha256(sealed),
+      size: sealed.length,
+      offsite,
+      message: offsite ? 'Stored locally and offsite' : 'Stored locally only',
+    };
   } finally {
     await rm(work, { recursive: true, force: true });
   }
@@ -77,12 +93,33 @@ async function restoreTest() {
     if (latest && newest < latest) throw new Error(`The offsite copy is behind: newest is ${newest}, expected ${latest}`);
     await run('chmod', ['700', out]);
     await writeFile(join(out, 'pg_hba.conf'), 'local all all trust\n');
-    await run('pg_ctl', ['-D', out, '-w', '-l', join(work, 'pg.log'), '-o', `-p 5499 -k ${work} -c listen_addresses= -c summarize_wal=off`, 'start']);
+    await run('pg_ctl', [
+      '-D',
+      out,
+      '-w',
+      '-l',
+      join(work, 'pg.log'),
+      '-o',
+      `-p 5499 -k ${work} -c listen_addresses= -c summarize_wal=off`,
+      'start',
+    ]);
     started = true;
-    const { stdout } = await run('psql', ['-h', work, '-p', '5499', '-U', process.env.PG_SUPERUSER ?? 'postgres', '-d', process.env.PGDATABASE!, '-tAc',
-      'SELECT (SELECT count(*) FROM "Part"), (SELECT count(*) FROM "StockEntry"), (SELECT count(*) FROM "AuditLog")']);
+    const { stdout } = await run('psql', [
+      '-h',
+      work,
+      '-p',
+      '5499',
+      '-U',
+      process.env.PG_SUPERUSER ?? 'postgres',
+      '-d',
+      process.env.PGDATABASE!,
+      '-tAc',
+      'SELECT (SELECT count(*) FROM "Part"), (SELECT count(*) FROM "StockEntry"), (SELECT count(*) FROM "AuditLog")',
+    ]);
     const [parts, entries, logs] = stdout.trim().split('|');
-    return { message: `Restored ${count} backup(s): ${parts} parts, ${entries} stock entries, ${logs} log entries, ${files} uploaded file(s)` };
+    return {
+      message: `Restored ${count} backup(s): ${parts} parts, ${entries} stock entries, ${logs} log entries, ${files} uploaded file(s)`,
+    };
   } finally {
     if (started) await run('pg_ctl', ['-D', out, '-m', 'immediate', 'stop']).catch(() => undefined);
     await rm(work, { recursive: true, force: true });
@@ -185,7 +222,16 @@ async function shipAuditToLoki() {
       rows.map((r) => ({
         at: r.at,
         labels: { category: r.category, result: r.result },
-        payload: { id: r.id, at: r.at.toISOString(), category: r.category, action: r.action, result: r.result, username: r.username, ip: r.ip, hash: r.hash },
+        payload: {
+          id: r.id,
+          at: r.at.toISOString(),
+          category: r.category,
+          action: r.action,
+          result: r.result,
+          username: r.username,
+          ip: r.ip,
+          hash: r.hash,
+        },
       })),
     );
     cursor = rows[rows.length - 1].id;

@@ -2,11 +2,18 @@
   "name": "guardedparts-api",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('src/data','dist/data',{recursive:true})\"",
     "start": "node dist/main.js",
     "pretest": "prisma generate",
-    "test": "jest"
+    "test": "jest",
+    "lint": "eslint .",
+    "format": "prettier --write src test",
+    "format:check": "prettier --check src test",
+    "typecheck": "prisma generate && tsc --noEmit"
   },
   "jest": {
     "preset": "ts-jest",
@@ -24,7 +31,6 @@
     "argon2": "^0.45.2",
     "cookie-parser": "^1.4.7",
     "helmet": "^8.3.0",
-    "multer": "^2.5.0",
     "nodemailer": "^10.6.4",
     "otplib": "^12.0.1",
     "qrcode": "^1.5.4",
@@ -33,6 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
@@ -40,10 +47,14 @@
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
     "jest": "^30.5.2",
+    "prettier": "^3.10.2",
     "prisma": "^6.19.3",
     "ts-jest": "^29.4.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0"
   },
   "overrides": {
     "deepmerge-ts": "^8.0.0",

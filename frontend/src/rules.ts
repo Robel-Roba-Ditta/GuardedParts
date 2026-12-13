@@ -23,7 +23,11 @@ export function passwordChecks(pw: string, words: string[]): [string, boolean][]
 /** Attributes for the inputs, with the message shown when they do not match. */
 export const rules = {
   fullName: { minLength: 2, maxLength: 80, pattern: String.raw`[\p{L}\p{M} .'\-]+`, title: 'Use letters and spaces only, at least 2.' },
-  username: { maxLength: 32, pattern: String.raw`[a-z][a-z0-9._\-]{2,31}`, title: 'Use 3 to 32 lower case letters, digits, dots or dashes, starting with a letter.' },
+  username: {
+    maxLength: 32,
+    pattern: String.raw`[a-z][a-z0-9._\-]{2,31}`,
+    title: 'Use 3 to 32 lower case letters, digits, dots or dashes, starting with a letter.',
+  },
   email: { maxLength: 120, pattern: String.raw`[^@\s]+@[^@\s]+\.[^@\s]{2,}`, title: 'Enter a full address, like name@example.com.' },
   otp: { pattern: String.raw`\s*[0-9]{6}\s*`, title: 'Enter the 6 digits.' },
   anyCode: { minLength: 6, maxLength: 20, title: 'Enter 6 digits or a backup code.' },

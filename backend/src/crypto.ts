@@ -44,7 +44,7 @@ export function safeEqual(a: string, b: string): boolean {
   return ab.length === bb.length && timingSafeEqual(ab, bb);
 }
 
-export interface Chained {
+interface Chained {
   prevHash: string;
   hash: string;
 }

@@ -18,7 +18,8 @@ import { StockController } from './stock';
 class HealthController {
   constructor(private db: Db) {}
 
-  @Public() @Get('health')
+  @Public()
+  @Get('health')
   async health() {
     await this.db.$queryRaw`SELECT 1`;
     return { status: 'ok' };
@@ -28,13 +29,27 @@ class HealthController {
 /** System events: startup, shutdown and configuration changes. */
 @Injectable()
 class Lifecycle implements OnModuleInit, OnApplicationShutdown {
-  constructor(private audit: Audit, private db: Db) {}
+  constructor(
+    private audit: Audit,
+    private db: Db,
+  ) {}
 
   async onModuleInit() {
     await this.db.$connect();
     await this.audit.record({ category: 'system', action: 'startup', detail: { instance: hostname() } });
     // Fingerprint of security-relevant settings (no values are logged).
-    const fingerprint = sha256(JSON.stringify([PERMISSIONS, process.env.APP_ORIGIN, process.env.CAPTCHA, process.env.HIBP, process.env.HIBP_FAIL_MODE ?? 'fallback', !!process.env.RECAPTCHA_SECRET, process.env.RECAPTCHA_MIN_SCORE ?? '0.5', process.env.NODE_ENV]));
+    const fingerprint = sha256(
+      JSON.stringify([
+        PERMISSIONS,
+        process.env.APP_ORIGIN,
+        process.env.CAPTCHA,
+        process.env.HIBP,
+        process.env.HIBP_FAIL_MODE ?? 'fallback',
+        !!process.env.RECAPTCHA_SECRET,
+        process.env.RECAPTCHA_MIN_SCORE ?? '0.5',
+        process.env.NODE_ENV,
+      ]),
+    );
     const marker = `config:${fingerprint}`;
     const previous = await this.db.rateHit.findFirst({ where: { key: { startsWith: 'config:' } }, orderBy: { id: 'desc' } });
     if (previous?.key !== marker) {
@@ -51,7 +66,12 @@ class Lifecycle implements OnModuleInit, OnApplicationShutdown {
 @Module({
   controllers: [AuthController, AccountController, StockController, AdminController, HealthController],
   providers: [
-    Db, Mailer, Audit, RateLimiter, Sessions, Lifecycle,
+    Db,
+    Mailer,
+    Audit,
+    RateLimiter,
+    Sessions,
+    Lifecycle,
     { provide: APP_GUARD, useClass: Guard },
     { provide: APP_FILTER, useClass: ErrorFilter },
   ],
@@ -65,21 +85,32 @@ async function bootstrap() {
 
   const dir = process.env.TLS_DIR;
   const httpsOptions = dir
-    ? { cert: readFileSync(`${dir}/api.crt`), key: readFileSync(`${dir}/api.key`), ca: readFileSync(`${dir}/ca.crt`), requestCert: true, rejectUnauthorized: true, minVersion: 'TLSv1.3' as const }
+    ? {
+        cert: readFileSync(`${dir}/api.crt`),
+        key: readFileSync(`${dir}/api.key`),
+        ca: readFileSync(`${dir}/ca.crt`),
+        requestCert: true,
+        rejectUnauthorized: true,
+        minVersion: 'TLSv1.3' as const,
+      }
     : undefined;
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false, httpsOptions });
   app.setGlobalPrefix('api');
   const trustedProxies = (process.env.TRUSTED_API_PROXIES ?? '172.16.0.0/12,10.0.0.0/8,192.168.0.0/16')
-    .split(',').map((s) => s.trim()).filter(Boolean);
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   app.set('trust proxy', (ip: string) => isIpInCidrs(ip, trustedProxies));
   app.useBodyParser('json', { limit: '100kb' });
   app.use(cookieParser());
-  app.use(helmet({
-    contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
-    strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: true },
-    referrerPolicy: { policy: 'no-referrer' },
-    frameguard: { action: 'deny' },
-  }));
+  app.use(
+    helmet({
+      contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: true },
+      referrerPolicy: { policy: 'no-referrer' },
+      frameguard: { action: 'deny' },
+    }),
+  );
   app.use((_req: unknown, res: { setHeader(k: string, v: string): void }, next: () => void) => {
     res.setHeader('Cache-Control', 'no-store');
     next();

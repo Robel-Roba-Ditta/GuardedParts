@@ -1,8 +1,12 @@
 import { Body, Controller, Delete, Get, HttpException, Logger, Param, Post, Put, Req as Request, Res } from '@nestjs/common';
 import type { User } from '@prisma/client';
 import {
-  type AuthenticationResponseJSON, type RegistrationResponseJSON,
-  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
+  type AuthenticationResponseJSON,
+  type RegistrationResponseJSON,
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
 } from '@simplewebauthn/server';
 import argon2 from 'argon2';
 import { createHash } from 'node:crypto';
@@ -16,28 +20,56 @@ import { z } from 'zod';
 import { Audit, Db, Mailer } from './core';
 import { decryptText, encryptText, hmac, key, randomToken, reveal, revealSecret, sealEmail, sealName, sealSecret, sha256 } from './crypto';
 import {
-  ACCESS_MS, Allow, BeforeMfa, Public, RateLimiter, Req, Sessions, StepUp, clearSessionCookies, clientIp, fail, parse,
+  ACCESS_MS,
+  BeforeMfa,
+  Public,
+  RateLimiter,
+  Req,
+  Sessions,
+  StepUp,
+  clearSessionCookies,
+  clientIp,
+  fail,
+  parse,
   setSessionCookies,
 } from './http';
 import { CAPTCHA_BITS, passwordProblems, permissionsOf, solves } from './policy';
 
 const LOCK_AFTER = 5;
 const LOCK_MS = 15 * 60_000;
-const ARGON = { type: 2 as const, // argon2id
-   memoryCost: 19456, timeCost: 2, parallelism: 1 };
+const ARGON = {
+  type: 2 as const, // argon2id
+  memoryCost: 19456,
+  timeCost: 2,
+  parallelism: 1,
+};
 
 export const hashPassword = (pw: string) => argon2.hash(pw, ARGON);
 // Erased and masked accounts have no usable hash.
 const verifyPassword = (hash: string, pw: string) => argon2.verify(hash, pw).catch(() => false);
 
-const username = z.string()
+const username = z
+  .string()
   .regex(/^[a-z][a-z0-9._-]{2,31}$/, 'use 3 to 32 lower case letters, digits, dots or dashes')
   .refine((u) => u !== 'system' && !u.startsWith('erased-'), 'that name is reserved');
-const email = z.string().email().max(120).transform((s) => s.toLowerCase());
-const fullName = z.string().trim().min(2).max(80).regex(/^[\p{L}\p{M} .'-]+$/u, 'letters and spaces only');
+const email = z
+  .string()
+  .email()
+  .max(120)
+  .transform((s) => s.toLowerCase());
+const fullName = z
+  .string()
+  .trim()
+  .min(2)
+  .max(80)
+  .regex(/^[\p{L}\p{M} .'-]+$/u, 'letters and spaces only');
 const password = z.string().min(1).max(128);
 const code = z.string().trim().min(6).max(20);
-const b64u = z.string().min(1).max(8192).regex(/^[A-Za-z0-9_-]+=*$/, 'invalid base64url');
+const b64u = z
+  .string()
+  .min(1)
+  .max(8192)
+  .regex(/^[A-Za-z0-9_-]+=*$/, 'invalid base64url');
 const webauthnBase = {
   id: b64u,
   rawId: b64u,
@@ -45,26 +77,34 @@ const webauthnBase = {
   authenticatorAttachment: z.enum(['platform', 'cross-platform']).optional(),
   clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
 };
-const passkeyRegSchema = z.object({
-  ...webauthnBase,
-  response: z.object({
-    clientDataJSON: b64u,
-    attestationObject: b64u,
-    authenticatorData: b64u.optional(),
-    transports: z.array(z.string().max(40)).max(10).optional(),
-    publicKeyAlgorithm: z.number().int().optional(),
-    publicKey: b64u.optional(),
-  }).strict(),
-}).strict();
-const passkeyAuthSchema = z.object({
-  ...webauthnBase,
-  response: z.object({
-    clientDataJSON: b64u,
-    authenticatorData: b64u,
-    signature: b64u,
-    userHandle: b64u.nullable().optional(),
-  }).strict(),
-}).strict();
+const passkeyRegSchema = z
+  .object({
+    ...webauthnBase,
+    response: z
+      .object({
+        clientDataJSON: b64u,
+        attestationObject: b64u,
+        authenticatorData: b64u.optional(),
+        transports: z.array(z.string().max(40)).max(10).optional(),
+        publicKeyAlgorithm: z.number().int().optional(),
+        publicKey: b64u.optional(),
+      })
+      .strict(),
+  })
+  .strict();
+const passkeyAuthSchema = z
+  .object({
+    ...webauthnBase,
+    response: z
+      .object({
+        clientDataJSON: b64u,
+        authenticatorData: b64u,
+        signature: b64u,
+        userHandle: b64u.nullable().optional(),
+      })
+      .strict(),
+  })
+  .strict();
 
 let localBreachedCache: Set<string> | null = null;
 function localBreachedSet(): Set<string> {
@@ -74,7 +114,7 @@ function localBreachedSet(): Set<string> {
   return localBreachedCache;
 }
 
-export function isLocallyBreached(pw: string): boolean {
+function isLocallyBreached(pw: string): boolean {
   const set = localBreachedSet();
   return set.has(pw) || set.has(pw.toLowerCase());
 }
@@ -138,7 +178,9 @@ export async function assertHuman(token: string | undefined, action: string, ip:
       throw notHuman();
     }
     if (Date.now() - issuedAt < captchaMinMs() || !solves(salt, nonce)) throw notHuman();
-    await limiter.hit(`captcha:${salt}`, 1, CAPTCHA_MS).catch(() => { throw notHuman(); }); // each challenge works once
+    await limiter.hit(`captcha:${salt}`, 1, CAPTCHA_MS).catch(() => {
+      throw notHuman();
+    }); // each challenge works once
     return;
   }
   try {
@@ -165,9 +207,14 @@ export async function assertHuman(token: string | undefined, action: string, ip:
 const origin = () => process.env.APP_ORIGIN!;
 const rpID = () => new URL(origin()).hostname;
 
-export const publicUser = (u: User) => ({
-  id: u.id, username: u.username, email: reveal(u.email), fullName: reveal(u.fullName), role: u.role,
-  totpEnabled: u.totpEnabled, permissions: permissionsOf(u.role),
+const publicUser = (u: User) => ({
+  id: u.id,
+  username: u.username,
+  email: reveal(u.email),
+  fullName: reveal(u.fullName),
+  role: u.role,
+  totpEnabled: u.totpEnabled,
+  permissions: permissionsOf(u.role),
 });
 
 @Controller('auth')
@@ -178,8 +225,11 @@ export class AuthController {
   }
 
   constructor(
-    private db: Db, private audit: Audit, private mail: Mailer,
-    private limiter: RateLimiter, private sessions: Sessions,
+    private db: Db,
+    private audit: Audit,
+    private mail: Mailer,
+    private limiter: RateLimiter,
+    private sessions: Sessions,
   ) {}
 
   private async sendToken(user: User, purpose: 'verify' | 'reset' | 'mfa-reset', path: string, subject: string) {
@@ -188,7 +238,11 @@ export class AuthController {
       data: { userId: user.id, purpose, hash: sha256(token), expiresAt: new Date(Date.now() + 30 * 60_000) },
     });
     // The token travels in the URL fragment, which browsers never send to servers or logs.
-    await this.mail.send(reveal(user.email), subject, `${subject}\n\n${origin()}/${path}#${token}\n\nThe link works once and expires in 30 minutes.`);
+    await this.mail.send(
+      reveal(user.email),
+      subject,
+      `${subject}\n\n${origin()}/${path}#${token}\n\nThe link works once and expires in 30 minutes.`,
+    );
   }
 
   private async useToken(token: string, purpose: string) {
@@ -227,25 +281,39 @@ export class AuthController {
       if (endSessions) await this.sessions.revokeAll(user.id);
       await this.audit.record({ ...event, action: 'account.locked', result: 'ok' });
       await this.audit.alert('failed-logins', 'high', `Account ${user.username} locked after ${LOCK_AFTER} failed attempts.`);
-      await this.mail.send(reveal(user.email), 'Your GuardedParts account is locked', 'Too many failed attempts. It unlocks in 15 minutes, or ask an administrator.');
+      await this.mail.send(
+        reveal(user.email),
+        'Your GuardedParts account is locked',
+        'Too many failed attempts. It unlocks in 15 minutes, or ask an administrator.',
+      );
     }
     return false;
   }
 
-  @Public() @Get('challenge')
+  @Public()
+  @Get('challenge')
   challenge() {
     const salt = randomToken(16);
     const expires = Date.now() + CAPTCHA_MS;
     return { salt, expires, bits: CAPTCHA_BITS, signature: hmac(`captcha:${salt}:${expires}`), minSubmitMs: captchaMinMs() };
   }
 
-  @Public() @Post('register')
+  @Public()
+  @Post('register')
   async register(@Body() body: unknown, @Request() req: Req) {
-    const d = parse(z.object({
-      username, email, fullName, password,
-      captcha: z.string().max(4000).optional(),
-      website: z.string().max(200).optional(),
-    }).strict(), body);
+    const d = parse(
+      z
+        .object({
+          username,
+          email,
+          fullName,
+          password,
+          captcha: z.string().max(4000).optional(),
+          website: z.string().max(200).optional(),
+        })
+        .strict(),
+      body,
+    );
     // Tries are limited generously; only requests that would create an account use the strict allowance,
     // so someone still looking for an acceptable password is not locked out.
     await this.limiter.hit(`register-try:${clientIp(req)}`, 30, 15 * 60_000);
@@ -260,13 +328,24 @@ export class AuthController {
     await this.limiter.hit(`register:${clientIp(req)}`, 5, 3_600_000);
     const passwordHash = await hashPassword(d.password);
     const byEmail = await this.db.user.findUnique({ where: { email: sealEmail(d.email) } });
-    const byName = (await this.db.user.findUnique({ where: { username: d.username } }))
-      ?? (await this.db.retiredName.findUnique({ where: { hash: hmac(d.username) } }));
+    const byName =
+      (await this.db.user.findUnique({ where: { username: d.username } })) ??
+      (await this.db.retiredName.findUnique({ where: { hash: hmac(d.username) } }));
     if (byEmail) {
       // Only notify when the email itself matches; never email an attacker-chosen address on username-only collisions.
-      await this.mail.send(d.email, 'GuardedParts registration', 'Someone tried to register with this email address. If it was you, sign in or reset your password.');
+      await this.mail.send(
+        d.email,
+        'GuardedParts registration',
+        'Someone tried to register with this email address. If it was you, sign in or reset your password.',
+      );
     } else if (byName) {
-      await this.audit.record({ category: 'auth', action: 'register.collision', result: 'denied', username: d.username, ip: clientIp(req) });
+      await this.audit.record({
+        category: 'auth',
+        action: 'register.collision',
+        result: 'denied',
+        username: d.username,
+        ip: clientIp(req),
+      });
     } else {
       const user = await this.db.user.create({
         data: { username: d.username, email: sealEmail(d.email), fullName: sealName(d.fullName), passwordHash },
@@ -277,7 +356,8 @@ export class AuthController {
     return { message: 'Check your email for a confirmation link.' };
   }
 
-  @Public() @Post('verify-email')
+  @Public()
+  @Post('verify-email')
   async verify(@Body() body: unknown) {
     const { token } = parse(z.object({ token: z.string().max(100) }), body);
     const row = await this.useToken(token, 'verify');
@@ -289,7 +369,8 @@ export class AuthController {
     return { message: 'Email confirmed. You can sign in.' };
   }
 
-  @Public() @Post('phish-click')
+  @Public()
+  @Post('phish-click')
   async phishClick(@Body() body: unknown) {
     const { token } = parse(z.object({ token: z.string().max(100) }), body);
     const row = await this.db.emailToken.findUnique({ where: { hash: sha256(token) }, include: { user: true } });
@@ -300,7 +381,8 @@ export class AuthController {
     return {};
   }
 
-  @Public() @Post('login')
+  @Public()
+  @Post('login')
   async login(@Body() body: unknown, @Request() req: Req, @Res({ passthrough: true }) res: Response) {
     const d = parse(z.object({ username: z.string().max(64), password }).strict(), body);
     const ip = clientIp(req);
@@ -321,11 +403,25 @@ export class AuthController {
       throw wrong;
     }
     if (!user.active) {
-      await this.audit.record({ category: 'auth', action: 'login', result: 'denied', username: user.username, ip, detail: { reason: 'disabled' } });
+      await this.audit.record({
+        category: 'auth',
+        action: 'login',
+        result: 'denied',
+        username: user.username,
+        ip,
+        detail: { reason: 'disabled' },
+      });
       throw wrong;
     }
     if (!user.emailVerified) {
-      await this.audit.record({ category: 'auth', action: 'login', result: 'denied', username: user.username, ip, detail: { reason: 'unverified' } });
+      await this.audit.record({
+        category: 'auth',
+        action: 'login',
+        result: 'denied',
+        username: user.username,
+        ip,
+        detail: { reason: 'unverified' },
+      });
       throw fail(403, 'Confirm your email first.');
     }
     await this.sessions.start(res, req, user.id, false);
@@ -334,7 +430,8 @@ export class AuthController {
   }
 
   /** Returns a QR code. A user who already has MFA cannot replace it from here. */
-  @BeforeMfa() @Post('mfa/setup')
+  @BeforeMfa()
+  @Post('mfa/setup')
   async setup(@Request() req: Req) {
     if (req.user.totpEnabled) throw fail(409, 'Two-step sign-in is already set up.');
     const secret = authenticator.generateSecret();
@@ -369,7 +466,8 @@ export class AuthController {
     return codes;
   }
 
-  @BeforeMfa() @Post('mfa/verify')
+  @BeforeMfa()
+  @Post('mfa/verify')
   async mfa(@Body() body: unknown, @Request() req: Req, @Res({ passthrough: true }) res: Response) {
     const d = parse(z.object({ code }).strict(), body);
     await this.limiter.hit(`mfa:${req.user.id}`, 10, 15 * 60_000);
@@ -379,7 +477,8 @@ export class AuthController {
       if (await this.checkTotp(req.user, d.code)) return true;
       if (enrolling) return false;
       const used = await this.db.backupCode.updateMany({
-        where: { userId: req.user.id, hash: hmac(d.code), usedAt: null }, data: { usedAt: new Date() },
+        where: { userId: req.user.id, hash: hmac(d.code), usedAt: null },
+        data: { usedAt: new Date() },
       });
       method = 'backup-code';
       return used.count === 1;
@@ -405,14 +504,16 @@ export class AuthController {
     return {};
   }
 
-  @StepUp() @Post('mfa/backup-codes')
+  @StepUp()
+  @Post('mfa/backup-codes')
   async regenerate(@Request() req: Req) {
     await this.audit.record({ category: 'auth', action: 'mfa.backup-codes', username: req.user.username, ip: clientIp(req) });
     return { backupCodes: await this.newBackupCodes(req.user.id) };
   }
 
   /** Lost phone and codes: needs the password and a link sent to the verified email. */
-  @Public() @Post('mfa/recover')
+  @Public()
+  @Post('mfa/recover')
   async recoverMfa(@Body() body: unknown, @Request() req: Req) {
     const d = parse(z.object({ username: z.string().max(64), password }).strict(), body);
     const uname = d.username.trim().toLowerCase().slice(0, 64);
@@ -424,7 +525,8 @@ export class AuthController {
     return { message: 'If the details are right, a reset link is on its way to your email.' };
   }
 
-  @Public() @Post('mfa/reset')
+  @Public()
+  @Post('mfa/reset')
   async resetMfa(@Body() body: unknown) {
     const { token } = parse(z.object({ token: z.string().max(100) }), body);
     const row = await this.useToken(token, 'mfa-reset');
@@ -440,7 +542,8 @@ export class AuthController {
     return { message: 'Two-step sign-in removed. Sign in to set it up again.' };
   }
 
-  @Public() @Post('password/forgot')
+  @Public()
+  @Post('password/forgot')
   async forgot(@Body() body: unknown, @Request() req: Req) {
     const d = parse(z.object({ email }).strict(), body);
     await this.limiter.hit(`forgot-user:${hmac(d.email)}`, 5, 3_600_000);
@@ -451,7 +554,8 @@ export class AuthController {
   }
 
   /** Identity is proved by the emailed link plus an authenticator or backup code when enrolled. */
-  @Public() @Post('password/reset')
+  @Public()
+  @Post('password/reset')
   async reset(@Body() body: unknown, @Request() req: Req) {
     const d = parse(z.object({ token: z.string().max(100), password, code: code.optional() }).strict(), body);
     await this.limiter.hit(`reset:${clientIp(req)}`, 10, 3_600_000);
@@ -461,17 +565,30 @@ export class AuthController {
     if (u.totpEnabled) {
       let ok = !!d.code && (await this.checkTotp(u, d.code));
       if (!ok && d.code) {
-        const used = await this.db.backupCode.updateMany({ where: { userId: u.id, hash: hmac(d.code), usedAt: null }, data: { usedAt: new Date() } });
+        const used = await this.db.backupCode.updateMany({
+          where: { userId: u.id, hash: hmac(d.code), usedAt: null },
+          data: { usedAt: new Date() },
+        });
         ok = used.count === 1;
       }
       if (!ok) {
-        if (d.code) await this.audit.record({ category: 'auth', action: 'password.reset', result: 'failed', username: u.username, ip: clientIp(req) });
+        if (d.code)
+          await this.audit.record({
+            category: 'auth',
+            action: 'password.reset',
+            result: 'failed',
+            username: u.username,
+            ip: clientIp(req),
+          });
         throw fail(400, 'Enter a current authenticator code or a backup code.');
       }
     }
     await assertGoodPassword(d.password, [u.username, reveal(u.email).split('@')[0], ...reveal(u.fullName).split(' ')]);
     await this.db.$transaction([
-      this.db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(d.password), failedLogins: 0, lockedUntil: null } }),
+      this.db.user.update({
+        where: { id: u.id },
+        data: { passwordHash: await hashPassword(d.password), failedLogins: 0, lockedUntil: null },
+      }),
       this.db.emailToken.updateMany({ where: { userId: u.id, purpose: 'reset' }, data: { usedAt: new Date() } }),
     ]);
     await this.sessions.revokeAll(u.id);
@@ -479,7 +596,8 @@ export class AuthController {
     return { message: 'Password changed. Sign in with the new one.' };
   }
 
-  @Public() @Post('refresh')
+  @Public()
+  @Post('refresh')
   async refresh(@Request() req: Req, @Res({ passthrough: true }) res: Response) {
     const token = req.cookies?.['__Secure-refresh'];
     const hash = token ? sha256(token) : '';
@@ -499,14 +617,20 @@ export class AuthController {
     const next = randomToken();
     const rotated = await this.db.session.updateMany({
       where: { id: s.id, refreshHash: hash },
-      data: { accessHash: sha256(access), refreshHash: sha256(next), usedRefresh: { push: hash }, accessExpires: new Date(Date.now() + ACCESS_MS) },
+      data: {
+        accessHash: sha256(access),
+        refreshHash: sha256(next),
+        usedRefresh: { push: hash },
+        accessExpires: new Date(Date.now() + ACCESS_MS),
+      },
     });
     if (!rotated.count) throw fail(401, 'Sign in to continue.');
     setSessionCookies(res, access, next, revealSecret(s.csrf));
     return {};
   }
 
-  @BeforeMfa() @Post('logout')
+  @BeforeMfa()
+  @Post('logout')
   async logout(@Request() req: Req, @Res({ passthrough: true }) res: Response) {
     await this.db.session.update({ where: { id: req.session.id }, data: { revokedAt: new Date() } });
     clearSessionCookies(res);
@@ -519,19 +643,25 @@ export class AuthController {
   @Post('passkey/register-options')
   async registerOptions(@Request() req: Req) {
     const options = await generateRegistrationOptions({
-      rpName: 'GuardedParts', rpID: rpID(), userName: req.user.username,
+      rpName: 'GuardedParts',
+      rpID: rpID(),
+      userName: req.user.username,
       authenticatorSelection: { userVerification: 'required' },
     });
     await this.db.session.update({ where: { id: req.session.id }, data: { challenge: sealSecret(options.challenge) } });
     return options;
   }
 
-  @StepUp() @Post('passkey/register')
+  @StepUp()
+  @Post('passkey/register')
   async registerPasskey(@Body() body: unknown, @Request() req: Req) {
     const d = parse(passkeyRegSchema, body) as unknown as RegistrationResponseJSON;
     const expectedChallenge = req.session.challenge ? revealSecret(req.session.challenge) : '';
     const v = await verifyRegistrationResponse({
-      response: d, expectedChallenge, expectedOrigin: origin(), expectedRPID: rpID(),
+      response: d,
+      expectedChallenge,
+      expectedOrigin: origin(),
+      expectedRPID: rpID(),
       requireUserVerification: true,
     }).catch(() => null);
     if (!v?.verified || !v.registrationInfo) throw fail(400, 'The device could not be registered.');
@@ -542,25 +672,37 @@ export class AuthController {
     return {};
   }
 
-  @BeforeMfa() @Post('passkey/options')
+  @BeforeMfa()
+  @Post('passkey/options')
   async authOptions(@Request() req: Req) {
     const keys = await this.db.passkey.findMany({ where: { userId: req.user.id } });
     if (!keys.length) throw fail(404, 'No fingerprint or face sign-in is set up. Use your authenticator code.');
-    const options = await generateAuthenticationOptions({ rpID: rpID(), userVerification: 'required', allowCredentials: keys.map((k) => ({ id: k.id })) });
+    const options = await generateAuthenticationOptions({
+      rpID: rpID(),
+      userVerification: 'required',
+      allowCredentials: keys.map((k) => ({ id: k.id })),
+    });
     await this.db.session.update({ where: { id: req.session.id }, data: { challenge: sealSecret(options.challenge) } });
     return options;
   }
 
-  @BeforeMfa() @Post('passkey/verify')
+  @BeforeMfa()
+  @Post('passkey/verify')
   async authVerify(@Body() body: unknown, @Request() req: Req, @Res({ passthrough: true }) res: Response) {
     const d = parse(passkeyAuthSchema, body);
     await this.limiter.hit(`mfa:${req.user.id}`, 10, 15 * 60_000);
     const k = await this.db.passkey.findFirst({ where: { id: d.id, userId: req.user.id } });
     const expectedChallenge = req.session.challenge ? revealSecret(req.session.challenge) : '';
-    const v = k && await verifyAuthenticationResponse({
-      response: d as unknown as AuthenticationResponseJSON, expectedChallenge, expectedOrigin: origin(), expectedRPID: rpID(),
-      credential: { id: k.id, publicKey: new Uint8Array(k.publicKey), counter: k.counter }, requireUserVerification: true,
-    }).catch(() => null);
+    const v =
+      k &&
+      (await verifyAuthenticationResponse({
+        response: d as unknown as AuthenticationResponseJSON,
+        expectedChallenge,
+        expectedOrigin: origin(),
+        expectedRPID: rpID(),
+        credential: { id: k.id, publicKey: new Uint8Array(k.publicKey), counter: k.counter },
+        requireUserVerification: true,
+      }).catch(() => null));
     const matched = !!k && !!v && v.verified;
     if (!(await this.attempt(req.user, clientIp(req), 'login.passkey', true, async () => matched)) || !k || !v) {
       throw fail(401, 'That did not match. Use your authenticator code.', 'BAD_CODE');
@@ -574,13 +716,25 @@ export class AuthController {
 
 @Controller('account')
 export class AccountController {
-  constructor(private db: Db, private audit: Audit, private sessions: Sessions, private mail: Mailer, private limiter: RateLimiter) {}
+  constructor(
+    private db: Db,
+    private audit: Audit,
+    private sessions: Sessions,
+    private mail: Mailer,
+    private limiter: RateLimiter,
+  ) {}
 
   @Get()
   async me(@Request() req: Req) {
     const [sessions, passkeys, codesLeft] = await Promise.all([
       this.db.session.findMany({
-        where: { userId: req.user.id, revokedAt: null, mfaDone: true, expiresAt: { gt: new Date() }, lastSeenAt: { gt: new Date(Date.now() - 15 * 60_000) } },
+        where: {
+          userId: req.user.id,
+          revokedAt: null,
+          mfaDone: true,
+          expiresAt: { gt: new Date() },
+          lastSeenAt: { gt: new Date(Date.now() - 15 * 60_000) },
+        },
         select: { id: true, ip: true, userAgent: true, createdAt: true, lastSeenAt: true },
       }),
       this.db.passkey.findMany({ where: { userId: req.user.id }, select: { id: true, createdAt: true } }),
@@ -589,7 +743,9 @@ export class AccountController {
     return {
       user: publicUser(req.user),
       sessions: sessions.map((s) => ({ ...s, userAgent: reveal(s.userAgent) })),
-      passkeys, codesLeft, currentSession: req.session.id,
+      passkeys,
+      codesLeft,
+      currentSession: req.session.id,
     };
   }
 
@@ -602,7 +758,8 @@ export class AccountController {
     return {};
   }
 
-  @StepUp() @Put('password')
+  @StepUp()
+  @Put('password')
   async changePassword(@Body() body: unknown, @Request() req: Req) {
     const d = parse(z.object({ current: password, next: password }).strict(), body);
     const u = req.user;
@@ -616,7 +773,11 @@ export class AccountController {
     await this.db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(d.next) } });
     await this.sessions.revokeAll(u.id, req.session.id);
     await this.audit.record({ category: 'auth', action: 'password.changed', username: u.username, ip: clientIp(req) });
-    await this.mail.send(reveal(u.email), 'Your GuardedParts password changed', 'If this was not you, reset your password and tell an administrator.');
+    await this.mail.send(
+      reveal(u.email),
+      'Your GuardedParts password changed',
+      'If this was not you, reset your password and tell an administrator.',
+    );
     return {};
   }
 
@@ -627,12 +788,19 @@ export class AccountController {
     return {};
   }
 
-  @StepUp() @Delete('passkeys/:id')
+  @StepUp()
+  @Delete('passkeys/:id')
   async removePasskey(@Param('id') id: string, @Request() req: Req) {
     const cleanId = parse(b64u, id);
     const res = await this.db.passkey.deleteMany({ where: { id: cleanId, userId: req.user.id } });
     if (!res.count) throw fail(404, 'Passkey not found.');
-    await this.audit.record({ category: 'auth', action: 'passkey.removed', username: req.user.username, ip: clientIp(req), detail: { passkeyId: cleanId.slice(0, 12) } });
+    await this.audit.record({
+      category: 'auth',
+      action: 'passkey.removed',
+      username: req.user.username,
+      ip: clientIp(req),
+      detail: { passkeyId: cleanId.slice(0, 12) },
+    });
     return {};
   }
 }

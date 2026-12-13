@@ -64,7 +64,16 @@ async function main() {
   ] as const;
   for (const [username, fullName, role, pw] of people)
     // hashed per account so each one gets its own salt
-    await db.user.create({ data: { username, fullName: sealName(fullName), role, email: sealEmail(`${username}@guardedparts.local`), passwordHash: await hashPassword(pw), emailVerified: true } });
+    await db.user.create({
+      data: {
+        username,
+        fullName: sealName(fullName),
+        role,
+        email: sealEmail(`${username}@guardedparts.local`),
+        passwordHash: await hashPassword(pw),
+        emailVerified: true,
+      },
+    });
 
   const keeper = await db.user.findUniqueOrThrow({ where: { username: 'dawit.store' } });
   const parts = [

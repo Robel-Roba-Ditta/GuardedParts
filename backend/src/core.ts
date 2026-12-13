@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { chainHash, encryptText, key, reveal } from './crypto';
 
-export type AlertSeverity = 'medium' | 'high' | 'critical';
+type AlertSeverity = 'medium' | 'high' | 'critical';
 const SEVERITY_RANK: Record<AlertSeverity, number> = { medium: 1, high: 2, critical: 3 };
 
 /** Builds nodemailer transport options from environment variables so local Mailpit or production SMTPS/STARTTLS work identically. */
@@ -60,7 +60,7 @@ export async function postAlertWebhook(
   if (!res.ok) throw new Error(`Webhook HTTP ${res.status}`);
 }
 
-export interface LokiLogEntry {
+interface LokiLogEntry {
   at: Date;
   labels?: Record<string, string>;
   payload: Record<string, unknown>;
@@ -126,7 +126,7 @@ export class Mailer {
   }
 }
 
-export interface AuditEvent {
+interface AuditEvent {
   category: 'auth' | 'access' | 'data' | 'admin' | 'system' | 'backup';
   action: string;
   result?: 'ok' | 'denied' | 'failed';
@@ -136,13 +136,22 @@ export interface AuditEvent {
 }
 
 export const auditFields = (r: {
-  at: Date; category: string; action: string; result: string; username: string; ip: string; detail: string;
+  at: Date;
+  category: string;
+  action: string;
+  result: string;
+  username: string;
+  ip: string;
+  detail: string;
 }) => [r.at.toISOString(), r.category, r.action, r.result, r.username, r.ip, r.detail];
 
 @Injectable()
 export class Audit {
   private log = new Logger('Audit');
-  constructor(private db: Db, private mail: Mailer) {}
+  constructor(
+    private db: Db,
+    private mail: Mailer,
+  ) {}
 
   async record(e: AuditEvent) {
     const row = {
@@ -161,11 +170,20 @@ export class Audit {
       await tx.auditLog.create({ data: { ...row, prevHash, hash: chainHash(prevHash, auditFields(row)) } });
     });
     if (process.env.LOKI_URL && process.env.LOKI_SHIP_INLINE === 'true') {
-      void pushToLoki(process.env.LOKI_URL, 'guardedparts-api', process.env.LOKI_SERVICE || 'api', [{
-        at: row.at,
-        labels: { category: row.category, result: row.result },
-        payload: { at: row.at.toISOString(), category: row.category, action: row.action, result: row.result, username: row.username, ip: row.ip },
-      }]).catch((err) => this.log.debug?.(`Loki inline push skipped: ${(err as Error).message}`));
+      void pushToLoki(process.env.LOKI_URL, 'guardedparts-api', process.env.LOKI_SERVICE || 'api', [
+        {
+          at: row.at,
+          labels: { category: row.category, result: row.result },
+          payload: {
+            at: row.at.toISOString(),
+            category: row.category,
+            action: row.action,
+            result: row.result,
+            username: row.username,
+            ip: row.ip,
+          },
+        },
+      ]).catch((err) => this.log.debug?.(`Loki inline push skipped: ${(err as Error).message}`));
     }
   }
 
@@ -185,7 +203,8 @@ export class Audit {
     const sev = (['medium', 'high', 'critical'].includes(alert.severity) ? alert.severity : 'high') as AlertSeverity;
     await this.dispatch({ ...alert, severity: sev }, true);
     await this.record({
-      category: 'system', action: 'security.alert.escalated',
+      category: 'system',
+      action: 'security.alert.escalated',
       detail: { alertId: alert.id, type: alert.type, severity: sev },
     });
   }
@@ -197,7 +216,9 @@ export class Audit {
       : `[${alert.severity}] GuardedParts alert: ${alert.type}`;
     await this.notify(route.roles, subject, alert.message);
     if (route.includeEscalationContacts && process.env.ALERT_ESCALATION_EMAIL) {
-      for (const addr of process.env.ALERT_ESCALATION_EMAIL.split(',').map((s) => s.trim()).filter(Boolean)) {
+      for (const addr of process.env.ALERT_ESCALATION_EMAIL.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)) {
         await this.mail.send(addr, subject, alert.message);
       }
     }
