@@ -31,8 +31,10 @@ await runCheck('Security headers & HTTP->HTTPS redirect', async () => {
     assert.equal(h.get('x-content-type-options'), 'nosniff');
     assert.equal(h.get('x-frame-options'), 'DENY');
     assert.equal(h.get('referrer-policy'), 'no-referrer');
+    assert.equal(h.get('cross-origin-opener-policy'), 'same-origin');
+    assert.equal(h.get('cross-origin-resource-policy'), 'same-origin');
   }
-  return 'HSTS, CSP, nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer verified; HTTP->HTTPS 301';
+  return 'HSTS, CSP, nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer, COOP=same-origin, CORP=same-origin verified; HTTP->HTTPS 301';
 });
 
 await runCheck('TLS versions (1.3 preferred, 1.2 supported, <=1.1 refused)', async () => {

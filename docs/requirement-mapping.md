@@ -129,7 +129,7 @@
 
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
-| 4.3-1 | Enable HSTS, Content Security Policy (CSP), X-Content-Type-Options, X-Frame-Options, and Referrer-Policy. | HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy (deploy/nginx.conf) | HSTS, CSP, nosniff, frame and referrer headers on pages and API; no Content-Security-Policy violations or script errors on any screen | Tested |
+| 4.3-1 | Enable HSTS, Content Security Policy (CSP), X-Content-Type-Options, X-Frame-Options, and Referrer-Policy. | HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, COOP, CORP (deploy/nginx.conf) | HSTS, CSP, nosniff, frame, referrer, COOP=same-origin, CORP=same-origin headers on pages, assets, and API (`test_stage2_2_corp_header.mjs`); no CSP violations or script errors | Tested |
 
 ## 4.4 Data Protection
 
