@@ -27,13 +27,16 @@ Names and addresses below are the demonstration accounts. **Phone numbers are st
 
 ## Severity and escalation
 
-| Level | Examples | Respond within | Escalate to |
-|---|---|---|---|
-| Critical | Log or ledger tampering, token theft, backup failure, data leak | 30 minutes | Incident lead, then management at once |
-| High | Account lockouts, privilege change, unusual access | 4 hours | Incident lead |
-| Medium | MFA reset, single suspicious email | 1 working day | Administrator |
+| Level | Examples | Respond within | Primary notification | Escalate to (unacknowledged timeout) |
+|---|---|---|---|---|
+| Critical | Log or ledger tampering, token theft, backup failure, data leak | 30 minutes | Auditors + Administrators (email) + primary & escalation webhooks (`ALERT_WEBHOOK_URL`, `ALERT_ESCALATION_WEBHOOK_URL`) | Administrators, Auditors, on-call `ALERT_ESCALATION_EMAIL`, & escalation webhook after `ALERT_ESCALATE_CRITICAL_MINUTES` (default 15m), then phone management |
+| High | Account lockouts, privilege change, unusual access, config change | 4 hours | Security Auditors (email) + primary webhook (`ALERT_WEBHOOK_URL`) | Administrators, on-call `ALERT_ESCALATION_EMAIL`, & escalation webhook after `ALERT_ESCALATE_MINUTES` (default 30m) |
+| Medium | MFA reset, single suspicious event | 1 working day | Security Auditors (email) + primary webhook (`ALERT_WEBHOOK_URL`, filtered by `ALERT_WEBHOOK_MIN_SEVERITY`) | Administrators, on-call `ALERT_ESCALATION_EMAIL`, & escalation webhook after `ALERT_ESCALATE_MINUTES` (default 30m) |
 
-Automatic path: the system emails the Auditor; if nobody acknowledges within 30 minutes it emails the Administrators. If still unhandled after 2 hours, the Administrator phones management.
+**Channels & signing:**
+- **SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_REQUIRE_TLS`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`):** Defaults to internal `mail:1025` (Mailpit) in dev/staging; configure an enterprise TLS relay for production email delivery.
+- **Outbound webhook (`ALERT_WEBHOOK_URL`, `ALERT_ESCALATION_WEBHOOK_URL`, `ALERT_WEBHOOK_SECRET`, `ALERT_WEBHOOK_CHAT_ID`):** Posts JSON containing `event` (`alert.created` / `alert.escalated`), `type`, `severity`, `message`, `escalated`, `timestamp`, and Slack/Discord/Telegram-compatible `text` / `content` (`chat_id` when set), signed with `X-GuardedParts-Signature: sha256=<hmac>` when `ALERT_WEBHOOK_SECRET` is configured.
+- Every escalation is recorded in the append-only audit log as `security.alert.escalated`.
 
 ## Procedure
 

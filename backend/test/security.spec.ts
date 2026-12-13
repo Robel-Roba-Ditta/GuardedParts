@@ -325,3 +325,32 @@ describe('passkey removal ownership scoping', () => {
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'passkey.removed', username: 'samuel.tech' }));
   });
 });
+
+describe('alert routing, webhook signing, and SMTP config', () => {
+  it('routes alerts by severity and escalation tier and signs outbound webhook payloads', async () => {
+    const { buildSmtpConfig, postAlertWebhook, routeAlert } = require('../src/core');
+    expect(routeAlert('medium', false)).toMatchObject({ roles: ['AUDITOR'], webhookTier: 'primary', includeEscalationContacts: false });
+    expect(routeAlert('critical', false)).toMatchObject({ roles: ['AUDITOR', 'ADMIN'], webhookTier: 'all', includeEscalationContacts: false });
+    expect(routeAlert('high', true)).toMatchObject({ roles: ['ADMIN'], webhookTier: 'escalation', includeEscalationContacts: true });
+
+    const smtp = buildSmtpConfig({ SMTP_HOST: 'smtp.example.org', SMTP_PORT: '587', SMTP_SECURE: 'false', SMTP_REQUIRE_TLS: 'true', SMTP_USER: 'u', SMTP_PASS: 'p' });
+    expect(smtp).toMatchObject({ host: 'smtp.example.org', port: 587, secure: false, requireTLS: true, auth: { user: 'u', pass: 'p' } });
+
+    const fetchMock = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true, status: 200 } as Response);
+    try {
+      await postAlertWebhook('https://hooks.example.test/alerts', {
+        id: 7, type: 'failed-logins', severity: 'high', message: 'Locked', escalated: false, at: new Date('2026-12-13T00:00:00Z'),
+      }, { ALERT_WEBHOOK_SECRET: 'hook-secret', ALERT_WEBHOOK_CHAT_ID: 'chat-1' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('https://hooks.example.test/alerts');
+      expect((init?.headers as Record<string, string>)['x-guardedparts-signature']).toMatch(/^sha256=[0-9a-f]{64}$/);
+      const payload = JSON.parse(String(init?.body));
+      expect(payload).toMatchObject({ event: 'alert.created', type: 'failed-logins', severity: 'high', chat_id: 'chat-1' });
+      expect(typeof payload.text).toBe('string');
+      expect(payload.text).toBe(payload.content);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+});

@@ -37,6 +37,23 @@ if [ -f "$ENV_FILE" ]; then
   grep -q '^OFFSITE_REGION=' "$ENV_FILE" || echo "OFFSITE_REGION=us-east-1" >> "$ENV_FILE"
   grep -q '^OFFSITE_FORCE_PATH_STYLE=' "$ENV_FILE" || echo "OFFSITE_FORCE_PATH_STYLE=true" >> "$ENV_FILE"
   grep -q '^OFFSITE_CA_FILE=' "$ENV_FILE" || echo "OFFSITE_CA_FILE=/app/certs/ca.crt" >> "$ENV_FILE"
+  grep -q '^SMTP_HOST=' "$ENV_FILE" || cat >> "$ENV_FILE" <<'EXTRA'
+SMTP_HOST=mail
+SMTP_PORT=1025
+SMTP_SECURE=false
+SMTP_REQUIRE_TLS=false
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=GuardedParts <no-reply@guardedparts.local>
+ALERT_WEBHOOK_URL=
+ALERT_ESCALATION_WEBHOOK_URL=
+ALERT_WEBHOOK_SECRET=
+ALERT_WEBHOOK_CHAT_ID=
+ALERT_WEBHOOK_MIN_SEVERITY=medium
+ALERT_ESCALATION_EMAIL=
+ALERT_ESCALATE_MINUTES=30
+ALERT_ESCALATE_CRITICAL_MINUTES=15
+EXTRA
   echo "$ENV_FILE exists; keeping it."; exit 0
 fi
 # Optional reCAPTCHA v3 keys (recommended for production: fallback PoW does not prove human presence).
@@ -79,5 +96,22 @@ RECAPTCHA_SECRET=$SECRET_KEY
 RECAPTCHA_MIN_SCORE=0.5
 HIBP=on
 HIBP_FAIL_MODE=fallback
+# External SMTP (override defaults when moving from local Mailpit to a real mail server)
+SMTP_HOST=mail
+SMTP_PORT=1025
+SMTP_SECURE=false
+SMTP_REQUIRE_TLS=false
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=GuardedParts <no-reply@guardedparts.local>
+# Outbound alert webhooks (works with Slack/Discord/Telegram/generic JSON webhooks) and escalation timers
+ALERT_WEBHOOK_URL=
+ALERT_ESCALATION_WEBHOOK_URL=
+ALERT_WEBHOOK_SECRET=
+ALERT_WEBHOOK_CHAT_ID=
+ALERT_WEBHOOK_MIN_SEVERITY=medium
+ALERT_ESCALATION_EMAIL=
+ALERT_ESCALATE_MINUTES=30
+ALERT_ESCALATE_CRITICAL_MINUTES=15
 ENV
 echo "Wrote $ENV_FILE and certs/. Demo passwords are SEED_PASSWORD and SEED_AUDITOR2_PASSWORD in $ENV_FILE."

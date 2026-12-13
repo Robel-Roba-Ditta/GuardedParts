@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **63 Tested**, **10 Documented**, **11 Partial**, **1 Not verifiable**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **64 Tested**, **10 Documented**, **10 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -96,7 +96,7 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 2.5-1 | Implement alerting for critical events and anomalies (e.g., multiple failed logins, privilege escalation, unusual data access, configuration changes). | Alerts: lockouts, privilege grants, repeated denials, tampering, config change, backup failure | privileged role needs the Security Auditor and raises an escalation alert; five failures lock the account for 15 minutes and raise an alert; tampering that bypasses the triggers is detected in the log and the stock ledger; a stock figure changed outside the ledger is reported; repeated denied requests raise an unusual-access alert; entries deleted from the end of the log are exposed by the offsite record; startup, shutdown, configuration change, service failure and security alerts are logged | Tested |
-| 2.5-2 | Route alerts to responsible teams with clear escalation procedures. | Email to Auditor, escalation flag after 30 minutes (`worker.ts`), `docs/incident-response.md`. **Still open:** Mailpit-only delivery (no external webhook/real SMTP relay yet) and placeholder team phone contacts | local alert emails verified in Mailpit (`phase2_app_checks.mjs`); live external team routing & escalation test pending Stage 6.2 | Partial |
+| 2.5-2 | Route alerts to responsible teams with clear escalation procedures. | Severity-based routing (`routeAlert` in `core.ts`), configurable SMTPS/STARTTLS (`SMTP_*`), signed JSON/Slack/Discord/Telegram outbound webhooks (`ALERT_WEBHOOK_URL`, `ALERT_ESCALATION_WEBHOOK_URL`), on-call email (`ALERT_ESCALATION_EMAIL`), and timed worker escalation (`ALERT_ESCALATE_MINUTES`, `ALERT_ESCALATE_CRITICAL_MINUTES`, logging `security.alert.escalated`), plus routing table in `docs/incident-response.md` | Severity routing, SMTP builder & HMAC webhook signing unit-tested (`security.spec.ts`); live `failed-logins`, `privilege-escalation`, critical `token-reuse` webhooks, escalation timeout webhook, on-call Mailpit escalation email & `security.alert.escalated` audit log verified (`test_stage6_2_alert_routing.mjs`) | Tested |
 
 ## 3 Data Backups
 

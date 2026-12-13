@@ -55,6 +55,8 @@ design/     early clickable mockup
 | `TRUSTED_PROXY_CIDR`, `TRUSTED_API_PROXIES` | Trusted upstream reverse-proxy CIDRs for `X-Forwarded-For` (`127.0.0.1` in Nginx and internal Docker subnets in API by default); Docker Desktop NAT on Windows still translates host traffic to `172.20.0.1`, compensated by per-account throttling |
 | `BACKUP_KEEP_DAYS`, `LOG_RETENTION_DAYS` | retention (defaults 14 and 365) |
 | `OFFSITE_ENDPOINT`, `OFFSITE_BUCKET`, `OFFSITE_REGION`, `OFFSITE_CA_FILE`, `OFFSITE_FORCE_PATH_STYLE`, `OFFSITE_KEY`, `OFFSITE_SECRET` | HTTPS S3 offsite backup store (default: local SeaweedFS at `https://offsite:9000` with `certs/ca.crt`). For real 3-2-1 backups, point at Backblaze B2 / Cloudflare R2 / AWS S3 with Object Lock enabled (`OFFSITE_CA_FILE=` clears custom CA for public CAs) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_REQUIRE_TLS`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Mail server settings (defaults to internal Mailpit `mail:1025`; configure SMTPS/STARTTLS + credentials for real email alerts & tokens) |
+| `ALERT_WEBHOOK_URL`, `ALERT_ESCALATION_WEBHOOK_URL`, `ALERT_WEBHOOK_SECRET`, `ALERT_WEBHOOK_CHAT_ID`, `ALERT_WEBHOOK_MIN_SEVERITY`, `ALERT_ESCALATION_EMAIL`, `ALERT_ESCALATE_MINUTES`, `ALERT_ESCALATE_CRITICAL_MINUTES` | Severity-based alert webhooks (JSON/Slack/Discord/Telegram with optional HMAC `X-GuardedParts-Signature`) and unacknowledged escalation timers (`30` / `15` min defaults) |
 
 Keep an offline copy of `.env` and `certs/`. Without `BACKUP_KEY` the backups cannot be read.
 

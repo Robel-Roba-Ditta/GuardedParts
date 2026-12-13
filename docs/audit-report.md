@@ -10,15 +10,15 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 69 | 81.2% |
-| **Partial** | 15 | 17.6% |
+| **Implemented** | 70 | 82.4% |
+| **Partial** | 14 | 16.5% |
 | **Not verifiable** | 1 | 1.2% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
 
 GuardedParts has a strong security core: fail-closed RBAC with 5 roles and 18 permissions, Argon2id password hashing, AES-256-GCM encryption for PII (`enc:...`), TOTP secrets, audit details, uploaded datasheets, and backups, SHA-256 opaque session tokens in `HttpOnly; Secure; SameSite=Strict` cookies, refresh token rotation with reuse detection, CSRF + Origin enforcement, hash-chained append-only `AuditLog` and `StockEntry` tables with PostgreSQL triggers and least-privilege DB roles, mTLS between `web -> api` and `api/worker -> db`, and automated encrypted `pg_basebackup` full/incremental backups with SeaweedFS `COMPLIANCE` object lock and restore testing.
 
-However, the audit uncovered **functional/security bugs in `auth.ts`** (all resolved in Stage 1), **infrastructure/operational gaps** (same-host `offsite` S3 stand-in until configured against remote B2/R2/S3, alerts only on local Mailpit until Stage 6.2, Docker Desktop NAT collapsing client IPs to `172.20.0.1` compensated by per-account throttles, default PoW CAPTCHA fallback), **overstated `Tested` claims in `docs/requirement-mapping.md`** (corrected Stage 3.2), and **open governance/external items** (`3-3`, `5.1-2`, `5.2-4`, `6.1-3`, `8-1`).
+However, the audit uncovered **functional/security bugs in `auth.ts`** (all resolved in Stage 1), **infrastructure/operational gaps** (same-host `offsite` S3 stand-in until configured against remote B2/R2/S3, Docker Desktop NAT collapsing client IPs to `172.20.0.1` compensated by per-account throttles, default PoW CAPTCHA fallback), **overstated `Tested` claims in `docs/requirement-mapping.md`** (corrected Stage 3.2), and **open governance/external items** (`3-3`, `5.1-2`, `5.2-4`, `6.1-3`, `8-1`).
 
 ---
 
@@ -38,7 +38,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
 - **6.1-3 (IR contact lists & escalation paths):** *Confirmed Partial.* `docs/incident-response.md:15-26` uses demo accounts and `"to be filled"` placeholders with no phone numbers.
 - **6.2-3 (Redundant infrastructure):** *Confirmed Partial.* Only `api` has `replicas: 2` (`docker-compose.yml:57`); `db`, `web`, `worker`, `offsite`, and host are single points of failure.
 - **8-1 (Legal/regulatory requirements):** *Confirmed Partial.* `docs/compliance.md:5` notes Proclamations 1321/2024 and 958/2016 are secondary-source summaries not checked against the official Negarit Gazette.
-- **Additional findings discovered during live/static audit:** `1.2-2` (live end-to-end activation blocked from automated execution by PoW CAPTCHA gate), `1.3-5` (resolved Stage 1.2: password change rate limit bug), `1.3-6` (resolved Stage 4.2: trusted proxy CIDRs + per-account limits compensate Docker Desktop NAT), `1.5-3` (resolved Stage 1.1: `mfa/reset` `totpLastStep`), `2.5-2` (alerts mail only to Mailpit), `4.1-1` (resolved Stage 1.5: WebAuthn + `stock.csv` `kind` Zod schemas), `5.1-3` & `5.3-2` (resolved Stages 0 & 2.5: local `.git` initialized and Semgrep/Gitleaks passed with 0 findings), `5.2-1` (Semgrep 0 findings in Stage 2.5; passive ZAP Medium CSP fixed Stage 4.3 -> `0 High, 0 Medium`; active ZAP scan pending Stage 6.3), `8-5` (local git history exists, GitHub PR workflow pending push in Stage 7.5), `6.3-2` & `8-3` (scheduled campaigns/audits not yet executed in real operations).
+- **Additional findings discovered during live/static audit:** `1.2-2` (live end-to-end activation blocked from automated execution by PoW CAPTCHA gate), `1.3-5` (resolved Stage 1.2: password change rate limit bug), `1.3-6` (resolved Stage 4.2: trusted proxy CIDRs + per-account limits compensate Docker Desktop NAT), `1.5-3` (resolved Stage 1.1: `mfa/reset` `totpLastStep`), `2.5-2` (resolved Stage 6.2: severity routing, configurable SMTPS/STARTTLS, signed webhooks & timed escalation), `4.1-1` (resolved Stage 1.5: WebAuthn + `stock.csv` `kind` Zod schemas), `5.1-3` & `5.3-2` (resolved Stages 0 & 2.5: local `.git` initialized and Semgrep/Gitleaks passed with 0 findings), `5.2-1` (Semgrep 0 findings in Stage 2.5; passive ZAP Medium CSP fixed Stage 4.3 -> `0 High, 0 Medium`; active ZAP scan pending Stage 6.3), `8-5` (local git history exists, GitHub PR workflow pending push in Stage 7.5), `6.3-2` & `8-3` (scheduled campaigns/audits not yet executed in real operations).
 
 ---
 
@@ -248,7 +248,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 | 2.4-2 | Define log retention policies in line with legal and operational requirements. | Implemented | `backend/src/worker.ts:17,141-149`, `docs/data-classification.md:26`, `LOG_RETENTION_DAYS=365` verified in `worker` | None | — |
 | 2.4-3 | Monitor dashboards for security-relevant trends. | Implemented | `backend/src/admin.ts:228-238`, `frontend/src/pages/security.tsx:227-271`, `phase1-dashboard-auditor.png` | None | — |
 | 2.5-1 | Implement alerting for critical events and anomalies. | Implemented | `backend/src/core.ts:76-84`, `auth.ts`, `admin.ts`, `http.ts`, `stock.ts`, `worker.ts`, Phase 2 live DB `Alert` rows for 5 alert types | None | — |
-| 2.5-2 | Route alerts to responsible teams with clear escalation procedures. | Partial | `backend/src/core.ts:83-89`, `backend/src/worker.ts:151-156`, `docs/incident-response.md:28-36`, Phase 2 Mailpit alert emails | Delivers only to local Mailpit; external SMTP/paging & phone contacts missing | Configure real SMTP relay and team alert endpoints (`S`) |
+| 2.5-2 | Route alerts to responsible teams with clear escalation procedures. | Implemented | `backend/src/core.ts` (`routeAlert`, `postAlertWebhook`, `buildSmtpConfig`), `backend/src/worker.ts` (`checkEscalations`), `docs/incident-response.md`, `backend/test/security.spec.ts` (26 tests), `audit-tmp/test_stage6_2_alert_routing.mjs` | Local Mailpit is default SMTP in dev; real SMTP/webhook URLs configured per deployment; human IR phone list stays tracked under `6.1-3` | Set production `SMTP_*` & `ALERT_WEBHOOK_URL` in `.env` (`—`) |
 | 3-1 | Regular backups: Schedule automated full and incremental backups per RPO/RTO. | Implemented | `backend/src/worker.ts:34-67,108-116`, `docs/backup-and-recovery.md:5-19`, Phase 2 live `full` backup & `BACKUP_KEEP_DAYS=14` | None | — |
 | 3-2 | Backup encryption: Encrypt backups at rest and in transit. | Implemented | `backend/src/worker.ts:54,59`, `backend/src/backup-store.ts`, `docker-compose.yml`, `scripts/setup.sh`, `audit-tmp/test_stage6_1_offsite_tls.mjs` | None (Stage 6.1 enabled HTTPS-only SeaweedFS S3 + fail-closed `https://` validation) | — |
 | 3-3 | Offsite and immutable copies: Follow 3-2-1 rule and keep at least one immutable copy. | Partial | `docker-compose.yml`, `backend/src/backup-store.ts`, Phase 2 S3 `COMPLIANCE` Object Lock refusal, remote `OFFSITE_*` configurability | Default `offsite` SeaweedFS runs on the same host (not offsite 3-2-1) | Create remote B2/R2/S3 Object-Lock bucket & set `OFFSITE_*` env vars (`S` — Human Action) |
@@ -307,7 +307,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium Grade Risk — (Resolved Stage 2.3) `3-7`:** Offsite S3 lifecycle expiration rule now configured in `backend/src/backup-store.ts` and verified live.
 8. **Medium / Low-Medium Grade Risk — `1.4-6`:** `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**
-9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `2.4-1`, `2.5-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit instead of real SMTP, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
+9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `2.4-1`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit default without external SMTP creds, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
 
 ---
 

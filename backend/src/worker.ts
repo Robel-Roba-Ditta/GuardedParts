@@ -147,11 +147,25 @@ async function housekeeping() {
     ]);
     await audit.record({ category: 'system', action: 'logs.retention', detail: { upTo: last.id } });
   }
+}
 
-  // Escalate alerts nobody acknowledged within 30 minutes to the administrators.
-  const waiting = await db.alert.findMany({ where: { acknowledgedAt: null, escalatedAt: null, at: { lt: new Date(Date.now() - 30 * 60_000) } } });
+async function checkEscalations() {
+  const normMins = Math.max(0.01, Number(process.env.ALERT_ESCALATE_MINUTES || 30));
+  const critMins = Math.max(0.01, Number(process.env.ALERT_ESCALATE_CRITICAL_MINUTES || Math.min(15, normMins)));
+  const normCutoff = new Date(Date.now() - normMins * 60_000);
+  const critCutoff = new Date(Date.now() - critMins * 60_000);
+  const waiting = await db.alert.findMany({
+    where: {
+      acknowledgedAt: null,
+      escalatedAt: null,
+      OR: [
+        { severity: 'critical', at: { lt: critCutoff } },
+        { severity: { not: 'critical' }, at: { lt: normCutoff } },
+      ],
+    },
+  });
   for (const a of waiting) {
-    await audit.notify(['ADMIN'], `ESCALATION: unacknowledged ${a.severity} alert`, a.message);
+    await audit.escalate(a);
     await db.alert.update({ where: { id: a.id }, data: { escalatedAt: new Date() } });
   }
 }
@@ -169,6 +183,7 @@ async function main() {
         await schedule();
         await housekeeping();
       }
+      await checkEscalations();
       await processQueue();
     } catch (e) {
       console.error(e);
