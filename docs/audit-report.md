@@ -52,7 +52,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
   - *Baseline before Stage 1.6:* `cd backend && npm test` failed on a fresh checkout without `npx prisma generate`. **Resolved (Stage 1.6):** Added `"pretest": "prisma generate"` in `backend/package.json:8` and updated `README.md:61` (`audit-tmp/test_stage1_6_readme.mjs`).
   - After `npx prisma generate`, Jest ran **18/18 passed** (1 suite).
 - **`npm audit` results:**
-  - `backend/` (`npm audit`): **19 moderate** vulnerabilities in `glob <=14.0.5` via `jest` / `ts-jest` devDependencies.
+  - `backend/` (`npm audit`): **0 vulnerabilities** across all 500 packages (Stage 2.4 upgraded `jest` / `@types/jest` to `^30.0.0` with `glob@^14.0.9` & `minimatch@^11.0.13` overrides; baseline before Stage 2.4 had 19 moderate).
   - `backend/` (`npm audit --omit=dev`): **0 vulnerabilities**.
   - `frontend/` (`npm audit`): **0 vulnerabilities**.
   - `tests/` (`npm audit`): **0 vulnerabilities**.
@@ -272,7 +272,7 @@ All 56 mapped routes match `docs/api.md` cleanly.
 | 5.1-2 | Conduct peer code reviews with a security focus. | Partial | `.github/pull_request_template.md`, `docs/code-review.md:1-28` | Human peer review table explicitly blank (`"Not done yet"`) | Have human peer review `backend/src` and sign `docs/code-review.md` (`S`) |
 | 5.1-3 | Avoid hard-coded credentials and insecure defaults. | Partial | `backend/src/crypto.ts:4-8`, `main.ts:62-64`, `scripts/setup.sh`, zero hardcoded secrets in `src/` | `.git` missing from this workspace copy so git-history Gitleaks claim cannot be verified here | Re-initialize/verify `.git` repo and run Gitleaks (`S`) |
 | 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Partial | `tests/ops.sh:29,60-64`, `docs/test-results/zap-report.html` & `ops.tsv` | ZAP was passive-only (Low CORP resolved Stage 2.2; Medium inline-styles CSP & active scan pending Stages 2.5/4.3/6.3); `ops.sh` Semgrep/Gitleaks verification pending Stage 2.5 | Run `ops.sh` SAST/Gitleaks & active ZAP scan (`M`) |
-| 5.2-2 | Conduct dependency scanning for known vulnerabilities. | Implemented | Phase 3 `npm audit --omit=dev` -> 0 vulns in `backend` & `frontend`, 0 in `tests` (19 moderate in `jest` devDeps only) | None | — |
+| 5.2-2 | Conduct dependency scanning for known vulnerabilities. | Implemented | Stage 2.4 `audit-tmp/test_stage2_4_audit.mjs`: `npm audit` -> **0 vulnerabilities** across `backend` (full & `--omit=dev`), `frontend`, and `tests` | None | — |
 | 5.2-3 | Perform penetration testing before major releases. | Partial | `docs/pentest-report.md:1-65`, `tests/e2e.mjs` | Author + AI self-assessment only, not an independent pentest | Arrange independent tester before production release (`M`) |
 | 5.2-4 | Integrate security checks into the CI/CD pipeline. | Partial | `.github/workflows/ci.yml:1-62` | Never executed on GitHub Actions; `.git` absent here | Push to GitHub and verify green CI run (`S`) |
 | 5.3-1 | Use staging environments for testing before production deployment. | Implemented | `README.md:62-64`, `scripts/deploy.sh`, `tests/ops.sh`, `.env.staging` support on isolated ports | None | — |

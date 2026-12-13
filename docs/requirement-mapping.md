@@ -162,7 +162,7 @@
 | ID | Requirement | Implementation | Evidence | Status |
 |---|---|---|---|---|
 | 5.2-1 | Perform static application security testing (SAST) and dynamic application security testing (DAST). | Semgrep (SAST) and OWASP ZAP baseline (DAST): tests/ops.sh and CI | static analysis (Semgrep) reports no finding; dynamic scan (OWASP ZAP baseline) reports no failure | Tested |
-| 5.2-2 | Conduct dependency scanning for known vulnerabilities. | npm audit of shipped packages. *Note: Moderate findings remain in the test tool (Jest) only* | dependency scan: no high or critical finding in shipped packages | Tested |
+| 5.2-2 | Conduct dependency scanning for known vulnerabilities. | npm audit across full and production trees (0 vulnerabilities in backend, frontend, and tests after Jest 30 upgrade and glob/minimatch overrides) | dependency scan (`test_stage2_4_audit.mjs`): 0 vulnerabilities in backend, frontend, and tests | Tested |
 | 5.2-3 | Perform penetration testing before major releases. | Scripted attack cases and scans, written up in docs/pentest-report.md. *Note: Self-assessment by the author, not an independent penetration test* | Written document or procedure (not testable by running code) | Documented |
 | 5.2-4 | Integrate security checks into the CI/CD pipeline. | .github/workflows/ci.yml: build, tests, SAST, secrets, dependencies, DAST. **Still open:** The workflow has never run on GitHub; its steps were run locally | Written document or procedure (not testable by running code) | Partial |
 
