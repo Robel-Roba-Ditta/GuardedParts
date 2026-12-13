@@ -229,7 +229,7 @@ await check('4.5-4', 'every mapped route is documented and only the web and mail
   for (const route of routes) assert.ok(doc.includes(`\`${route.replace(' ', ' /api/')}\``), `undocumented: ${route}`);
   const published = dc(['ps', '--format', 'json']).trim().split('\n').map((l) => JSON.parse(l))
     .filter((s) => s.Publishers?.some((p) => p.PublishedPort)).map((s) => s.Service);
-  assert.deepEqual([...new Set(published)].sort(), ['grafana', 'mail', 'web']);
+  assert.deepEqual([...new Set(published)].sort(), ['grafana', 'lb', 'mail']);
 });
 
 // ---------------- MFA

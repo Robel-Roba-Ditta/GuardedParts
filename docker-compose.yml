@@ -100,6 +100,11 @@ services:
       - ./certs/api.key:/app/certs/api.key:ro
     depends_on:
       migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3000,'127.0.0.1',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 5s
+      retries: 12
+      start_period: 10s
     networks: [data, front, mailnet, lognet]
 
   worker:
@@ -166,6 +171,11 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       offsite: { condition: service_started }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h db -U gp_worker -d guardedparts || exit 1"]
+      interval: 10s
+      retries: 6
+      start_period: 10s
     networks: [data, offsitenet, mailnet, egress, lognet]
 
   # stand-in for the offsite, immutable copy (S3 object lock)
@@ -207,6 +217,7 @@ services:
     build:
       context: ./frontend
       args: { VITE_RECAPTCHA_SITE_KEY: "${RECAPTCHA_SITE_KEY}" }
+    deploy: { replicas: 2 }
     user: "101:101"
     read_only: true
     cap_drop: [ALL]
@@ -218,9 +229,6 @@ services:
       APP_ORIGIN: ${APP_ORIGIN}
       TRUSTED_PROXY_CIDR: ${TRUSTED_PROXY_CIDR:-127.0.0.1}
       NGINX_ENVSUBST_FILTER: APP_ORIGIN|TRUSTED_PROXY_CIDR
-    ports:
-      - "127.0.0.1:${HTTPS_PORT}:8443"
-      - "127.0.0.1:${HTTP_PORT}:8080"
     volumes:
       - ./deploy/nginx.conf:/etc/nginx/templates/default.conf.template:ro
       - ./deploy/proxy_api.inc:/etc/nginx/proxy_api.inc:ro
@@ -229,8 +237,39 @@ services:
       - ./certs/web.key:/certs/web.key:ro
       - ./certs/proxy.crt:/certs/proxy.crt:ro
       - ./certs/proxy.key:/certs/proxy.key:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --cacert /certs/ca.crt --resolve localhost:8443:127.0.0.1 https://localhost:8443/api/health >/dev/null || exit 1"]
+      interval: 5s
+      retries: 12
+      start_period: 10s
     depends_on: [api, alloy]
     networks: [front, lognet]
+
+  lb:
+    <<: *hardening
+    image: nginx:1.29-alpine@sha256:5616878291a2eed594aee8db4dade5878cf7edcb475e59193904b198d9b830de
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0755
+      - /var/cache/nginx:uid=101,gid=101,mode=0755
+    ports:
+      - "127.0.0.1:${HTTPS_PORT}:8443"
+      - "127.0.0.1:${HTTP_PORT}:8080"
+    command: ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]
+    volumes:
+      - ./deploy/lb.conf:/etc/nginx/nginx.conf:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/web.crt:/certs/web.crt:ro
+      - ./certs/web.key:/certs/web.key:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --cacert /certs/ca.crt --resolve localhost:8443:127.0.0.1 https://localhost:8443/api/health >/dev/null || exit 1"]
+      interval: 5s
+      retries: 12
+      start_period: 10s
+    depends_on: [web]
+    networks: [front]
 
   loki:
     <<: *hardening
@@ -302,6 +341,11 @@ services:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       loki: { condition: service_started }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 10s
+      retries: 12
+      start_period: 15s
     networks: [lognet, logui]
 
 networks:

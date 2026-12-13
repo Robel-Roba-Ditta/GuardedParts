@@ -53,12 +53,14 @@ A release that changes how data is stored is undone by restoring the backup `scr
 | Date | Test | Result |
 |---|---|---|
 | 13 December 2026 | Automated full backup + S3 `COMPLIANCE` Object Lock + `restore-test` + bucket lifecycle + HTTPS offsite TLS (`audit-tmp/phase2_app_checks.mjs`, `test_stage2_3_s3_lifecycle.mjs`, `test_stage6_1_offsite_tls.mjs`) | Passed on live stack (`TLSv1.3` verified, plain HTTP refused, `COMPLIANCE` Object Lock blocked delete, restored `5 parts, 4 stock entries, 1 uploaded file(s)`, `Expiration.Days = 31 >= 30d`) |
+| 13 December 2026 | Web/API failover & timed RTO restore drill (`audit-tmp/test_stage6_5_redundancy.mjs`) | Passed: zero-downtime service when stopping `web-2` and `api-2`; offsite `restore-test` rebuild completed in **`11 s`** (versus `2 h` / `7,200 s` RTO target; hourly incrementals enforce `1 h` RPO) |
 | 8 December 2026 *(prior author record)* | Restore test (`tests/e2e.mjs`), staging recovery drill (`tests/ops.sh` — 36 s), release/rollback | Recorded by project author before this audit; not yet re-run in this local staging environment |
 
 ## Redundancy
 
-Two application instances run behind the proxy and either can serve all requests. A restarted instance rejoins within about 10 seconds; if the other stops inside that window, some requests fail. 
-**Where redundancy is required.** The application tier is redundant because a failed or restarting instance must not stop work. The database, proxy and host are not: the 2 hour RTO is met by restoring from backup, so a standby is not required at this scale. This holds only while the offsite copy survives the loss of the host, which means it must be on separate hardware in real use. Add a standby database and a second host if the RTO ever drops below the time a restore takes.
+Two Nginx web/proxy replicas (`web-1`, `web-2`) run behind an L7 HTTPS edge load balancer (`lb` with `deploy/lb.conf`, `proxy_next_upstream` retries, and container health checks), and two NestJS application instances (`api-1`, `api-2`) run behind the `web` pool. Every container uses `restart: unless-stopped` and explicit health checks (`lb`, `web`, `api`, `worker`, `db`, `loki`, `grafana`). Live failover testing (`audit-tmp/test_stage6_5_redundancy.mjs`) verified zero-downtime service on `https://localhost:8443` when stopping either `web-2` or `api-2`.
+
+**Where redundancy stops (single-host boundary):** Database (`db`), worker, offsite storage, and host are single instances on one machine. A local PostgreSQL streaming standby on the same host disk would share the host's hardware failure domain and complicate `scripts/restore.sh` volume replacement without providing true cross-host HA; instead, our verified encrypted backups (`<= 1 h` RPO via hourly incremental `pg_basebackup`, **`11 s` measured offsite `restore-test`** well inside our `2 h` RTO) serve as the tested compensating control until multi-host infrastructure is provisioned. Add a dedicated standby database and secondary host if RTO ever drops below full restore duration.
 
 ## Secure disposal of media
 

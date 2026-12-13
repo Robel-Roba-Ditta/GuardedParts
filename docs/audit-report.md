@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 72 | 84.7% |
-| **Partial** | 12 | 14.1% |
+| **Implemented** | 73 | 85.9% |
+| **Partial** | 11 | 12.9% |
 | **Not verifiable** | 1 | 1.2% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -36,7 +36,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
 - **5.2-3 (Penetration testing):** *Confirmed Partial.* `docs/pentest-report.md:5` is an author self-assessment with AI, not an independent penetration test, and excludes active DAST/load tests.
 - **5.2-4 (CI/CD security checks):** *Confirmed Partial.* `.github/workflows/ci.yml` defines CI checks, but has never run on GitHub Actions and `.git` is absent in this workspace copy.
 - **6.1-3 (IR contact lists & escalation paths):** *Confirmed Partial.* `docs/incident-response.md:15-26` uses demo accounts and `"to be filled"` placeholders with no phone numbers.
-- **6.2-3 (Redundant infrastructure):** *Confirmed Partial.* Only `api` has `replicas: 2` (`docker-compose.yml:57`); `db`, `web`, `worker`, `offsite`, and host are single points of failure.
+- **6.2-3 (Redundant infrastructure):** *Resolved for single-host scope (Stage 6.5).* Added an L7 HTTPS load balancer (`lb` using `deploy/lb.conf`) in front of dual `web` replicas (`web-1`, `web-2`), keeping dual `api` replicas (`api-1`, `api-2`), health checks across core services, and `unless-stopped` restart policies. Live failover tests (`audit-tmp/test_stage6_5_redundancy.mjs`) stopped `web-2` and `api-2` cleanly with zero failed probes, and measured offsite `restore-test` at `11 s` (< `2 h` RTO) as the compensating control for keeping PostgreSQL single-instance on one host (`docs/backup-and-recovery.md`).
 - **8-1 (Legal/regulatory requirements):** *Confirmed Partial.* `docs/compliance.md:5` notes Proclamations 1321/2024 and 958/2016 are secondary-source summaries not checked against the official Negarit Gazette.
 - **Additional findings discovered during live/static audit:** `1.2-2` (live end-to-end activation blocked from automated execution by PoW CAPTCHA gate), `1.3-5` (resolved Stage 1.2: password change rate limit bug), `1.3-6` (resolved Stage 4.2: trusted proxy CIDRs + per-account limits compensate Docker Desktop NAT), `1.5-3` (resolved Stage 1.1: `mfa/reset` `totpLastStep`), `2.5-2` (resolved Stage 6.2: severity routing, configurable SMTPS/STARTTLS, signed webhooks & timed escalation), `4.1-1` (resolved Stage 1.5: WebAuthn + `stock.csv` `kind` Zod schemas), `5.1-3` & `5.3-2` (resolved Stages 0 & 2.5: local `.git` initialized and Semgrep/Gitleaks passed with 0 findings), `5.2-1` (resolved Stage 6.3: Semgrep 0 findings, ZAP baseline 60 PASS, and ZAP Ajax Active Scan on staging `114 PASS`, `0` High/Medium/Low), `8-5` (local git history exists, GitHub PR workflow pending push in Stage 7.5), `6.3-2` & `8-3` (scheduled campaigns/audits not yet executed in real operations).
 
@@ -286,7 +286,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 | 6.1-3 | Maintain contact lists and escalation paths. | Partial | `docs/incident-response.md:13-36` | Contact table uses demo accounts and `"to be filled"` without phone numbers | Fill real staff names, emails, and phone numbers (`S`) |
 | 6.2-1 | Define RPO and RTO for critical systems. | Implemented | `docs/backup-and-recovery.md:5-9` (RPO 1h, RTO 2h DB/uploads, 1h app) | None | — |
 | 6.2-2 | Document and test disaster recovery procedures. | Implemented | `docs/backup-and-recovery.md:38-57`, `scripts/restore.sh`, `backend/src/restore.ts`, Phase 2 live `restore-test` passed | None | — |
-| 6.2-3 | Maintain redundant infrastructure where required. | Partial | `docker-compose.yml:57`, `deploy/proxy_api.inc:3-7`, `docs/backup-and-recovery.md:59-62` | Only `api` has 2 replicas; `db`, `web`, `worker`, `offsite`, and host are single instances | Add PostgreSQL standby & redundant proxy/host if RTO lowers (`L`) |
+| 6.2-3 | Maintain redundant infrastructure where required. | Implemented | `docker-compose.yml` (`lb`, `web` x 2, `api` x 2, healthchecks, `unless-stopped`), `deploy/lb.conf`, `deploy/proxy_api.inc`, `docs/backup-and-recovery.md`, `audit-tmp/test_stage6_5_redundancy.mjs` | Single-host boundary keeps `db`/`worker`/`offsite` on one host (multi-host clustering is out of scope; compensated by verified 11 s restore vs 2 h RTO) | Provision multi-host DB standby & offsite cluster when scaling out (`L`) |
 | 6.3-1 | Train users on phishing, password hygiene, MFA, and incident reporting. | Implemented | `docs/training.md:1-39`, `frontend/src/pages/security.tsx:394-421` (`Guidance` screen) | None | — |
 | 6.3-2 | Run periodic awareness campaigns and simulated phishing tests. | Partial | `docs/training.md:41-52`, `backend/src/admin.ts:201-225`, `frontend/src/pages/auth.tsx:247-262` | Feature & schedule built, but only demo accounts exist; no real staff campaign run | Run campaign with real users & track quiz completion (`S`) |
 | 8-1 | Identify applicable legal and regulatory requirements (e.g., data protection laws). | Partial | `docs/compliance.md:3-12` (Ethiopia Proclamations 1321/2024 & 958/2016) | Explicitly notes secondary-source summary unverified against official Negarit Gazette | Verify exact articles in official Gazette (`S`) |
@@ -307,14 +307,14 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium Grade Risk — (Resolved Stage 2.3) `3-7`:** Offsite S3 lifecycle expiration rule now configured in `backend/src/backup-store.ts` and verified live.
 8. **Medium / Low-Medium Grade Risk — `1.4-6`:** `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**
-9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit default without external SMTP creds, host FDE assumption for stock tables, single DB/host, author pentest, and operational cadence over time.
+9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `4.4-1`, `5.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit default without external SMTP creds, host FDE assumption for stock tables, single-host boundary (`db` standby deferred per measured 11 s restore vs 2 h RTO), author pentest, and operational cadence over time.
 
 ---
 
 ## 7. Running Stack & How to Stop
 
 - **Running right now:**
-  - Application: `https://localhost:8443` (`guardedparts-web-1` -> `api-1`, `api-2`, `db`, `worker`, `offsite`)
+  - Application: `https://localhost:8443` (`guardedparts-lb-1` -> `web-1`, `web-2` -> `api-1`, `api-2`, `db`, `worker`, `offsite`)
   - Centralized logging dashboard (Grafana): `http://localhost:3000` (`guardedparts-grafana-1`, admin password in `.env`)
   - Mailpit mailbox: `http://localhost:8025` (`guardedparts-mail-1`)
 - **To stop the stack:** `docker compose down` (add `-v` only if you want to remove volumes/data).

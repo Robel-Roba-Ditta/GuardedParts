@@ -1,6 +1,6 @@
 # GuardedParts requirement mapping
 
-85 requirements from the course specification (it has no section 7): **66 Tested**, **10 Documented**, **8 Partial**, **1 Not verifiable**, **0 FAILED**.
+85 requirements from the course specification (it has no section 7): **67 Tested**, **10 Documented**, **7 Partial**, **1 Not verifiable**, **0 FAILED**.
 
 - **Tested:** automated checks run during this hardening & audit against the running system passed.
 - **Documented:** met by a written policy, plan or procedure.
@@ -189,7 +189,7 @@
 |---|---|---|---|---|
 | 6.2-1 | Define RPO and RTO for critical systems. | docs/backup-and-recovery.md: RPO and RTO | Written document or procedure (not testable by running code) | Documented |
 | 6.2-2 | Document and test disaster recovery procedures. | Recovery procedure (`docs/backup-and-recovery.md`), `scripts/restore.sh`, worker `restore-test` | automated worker `restore-test` from offsite copy verified (`phase2_app_checks.mjs`); staging destructive `ops.sh` drill pending Stage 6.3 | Tested |
-| 6.2-3 | Maintain redundant infrastructure where required. | Two `api` replicas with Nginx failover (`proxy_api.inc`). **Still open:** `db`, `web`, `worker`, `offsite`, and host are single instances | dual `api` containers running; proxy failover & DB standby/RTO documentation pending Stage 6.5 | Partial |
+| 6.2-3 | Maintain redundant infrastructure where required. | Two `web` proxy replicas behind L7 edge `lb` (`deploy/lb.conf`), two `api` replicas behind `web` (`deploy/nginx.conf`), healthchecks & `unless-stopped` restart policies across services; single-host DB retained safely with tested 11 s offsite restore (`<= 1 h` RPO / `2 h` RTO compensating control documented in `docs/backup-and-recovery.md`) | Live failover verified with `web-2` and `api-2` stopped (`0` dropped requests) plus measured `11 s` offsite restore drill (`test_stage6_5_redundancy.mjs`) | Tested |
 
 ## 6.3 Security Awareness Training
 

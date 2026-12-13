@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { BASE, dc } from './lib.mjs';
 
-for (const svc of ['web', 'api', 'worker', 'offsite', 'mail']) {
+for (const svc of ['lb', 'web', 'api', 'worker', 'offsite', 'mail']) {
   const idOut = dc(['exec', '-T', svc, 'id']).trim();
   assert.ok(!idOut.startsWith('uid=0('), `${svc} unexpectedly runs as root: ${idOut}`);
 }
 
-const psOut = dc(['ps', '-q', 'web', 'api', 'worker', 'offsite', 'mail', 'db']).trim().split(/\r?\n/).filter(Boolean);
-assert.ok(psOut.length >= 6);
+const psOut = dc(['ps', '-q', 'lb', 'web', 'api', 'worker', 'offsite', 'mail', 'db']).trim().split(/\r?\n/).filter(Boolean);
+assert.ok(psOut.length >= 9);
 for (const cid of psOut) {
   const raw = execFileSync('docker', ['inspect', cid], { encoding: 'utf8' });
   const info = JSON.parse(raw)[0];

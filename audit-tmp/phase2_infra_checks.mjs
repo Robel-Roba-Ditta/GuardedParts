@@ -178,7 +178,13 @@ await check('500 generic error (no stack/path leak), internal log + service.fail
   assert.equal((await client.req('GET', 'account')).body.code, 'IDLE');
 
   dc(['restart', 'api']);
-  await sleep(4000);
+  for (let i = 0; i < 30; i++) {
+    try {
+      const r = await fetch(`${BASE}/api/health`);
+      if (r.ok) break;
+    } catch {}
+    await sleep(500);
+  }
   assert.ok(Number(sql(`SELECT count(*) FROM "AuditLog" WHERE action='shutdown'`)) > 0);
   return `500 generic error (ref=${ref}); REFRESH & IDLE 401 codes verified; shutdown event logged`;
 });
