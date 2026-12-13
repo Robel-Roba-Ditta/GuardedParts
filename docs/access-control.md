@@ -34,7 +34,16 @@ The single source of truth is `backend/src/policy.ts`. The server checks it on e
 
 Protection of oversight: an Administrator cannot disable a Security Auditor (another Auditor must remove the role first), and disabling any privileged account raises an alert. An erased username can never be registered again.
 
-Emergency: if the only Auditor is unavailable, privileged changes wait. Keep two Auditor accounts held by different people to avoid this.
+### Break-glass procedure when no Security Auditor is available
+
+To prevent deadlock if one Auditor is unavailable or compromised, the system seeds two independent `AUDITOR` accounts (`sara.auditor` and `rahel.auditor`, each with its own generated credential in `.env` and separate MFA enrollment). One Auditor can review and revoke or reassign roles when the other is absent.
+
+If **all** active Security Auditors are simultaneously unavailable (e.g., all lost MFA credentials and recovery access, or departed simultaneously), follow this controlled break-glass procedure:
+
+1. **Out-of-band dual authorization:** The System Administrator and Operations / Store Manager (or course/department security owner) authorize the break-glass recovery and open an incident ticket before making any database change.
+2. **Pre-change backup:** Run an immediate encrypted backup (`POST /api/backups` or `docker compose exec -T worker node dist/worker.js` / `pg_dump`) before modifying database state.
+3. **Controlled promotion by infrastructure DBA:** Using superuser PostgreSQL access over TLS (`docker compose exec db psql -U postgres -d guardedparts`), promote a newly verified replacement user (not an existing Admin without separation-of-duties review, and never erasing audit history) or clear stale `totpEnabled` ONLY if recovery email is unreachable, then revoke all sessions for the affected user (`DELETE FROM "Session" WHERE "userId" = ...` or expire tokens via `revokedAt = NOW()` so fresh MFA login is enforced).
+4. **Immediate post-break-glass verification:** The recovered/promoted Auditor immediately enrolls fresh MFA, runs `GET /api/logs/verify` to confirm audit-chain integrity, performs an access review (`POST /api/access-reviews/:id`) across all accounts, restores two-auditor coverage, and documents the event in an incident post-mortem.
 
 ## Periodic access review
 

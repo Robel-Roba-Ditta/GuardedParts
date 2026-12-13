@@ -41,6 +41,7 @@ services:
       HMAC_KEY: ${HMAC_KEY}
       PII_KEY: ${PII_KEY:?run scripts/setup.sh}
       SEED_PASSWORD: ${SEED_PASSWORD}
+      SEED_AUDITOR2_PASSWORD: ${SEED_AUDITOR2_PASSWORD:-}
       SMTP_HOST: mail
     command: ["sh", "-c", "npx prisma migrate deploy && npx prisma db execute --file /deploy/grants.sql --schema prisma/schema.prisma && node dist/seed.js"]
     volumes:

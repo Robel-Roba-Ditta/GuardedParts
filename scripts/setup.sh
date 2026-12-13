@@ -26,6 +26,7 @@ if [ ! -f certs/ca.crt ]; then
 fi
 if [ -f "$ENV_FILE" ]; then
   grep -q '^PII_KEY=' "$ENV_FILE" || { echo "PII_KEY=$(b64)" >> "$ENV_FILE"; echo "Added PII_KEY to $ENV_FILE."; }
+  grep -q '^SEED_AUDITOR2_PASSWORD=' "$ENV_FILE" || { echo "SEED_AUDITOR2_PASSWORD=Gp!$(openssl rand -hex 8)-Ar8" >> "$ENV_FILE"; echo "Added SEED_AUDITOR2_PASSWORD to $ENV_FILE."; }
   echo "$ENV_FILE exists; keeping it."; exit 0
 fi
 cat > "$ENV_FILE" <<ENV
@@ -45,6 +46,7 @@ BACKUP_KEY=$(b64)
 OFFSITE_KEY=gp-backup
 OFFSITE_SECRET=$(pw)
 SEED_PASSWORD=Gp!$(openssl rand -hex 8)-Zq7
+SEED_AUDITOR2_PASSWORD=Gp!$(openssl rand -hex 8)-Ar8
 # Optional. Registration is protected by a built-in check; add free v3 keys from
 # https://www.google.com/recaptcha/admin to use reCAPTCHA instead.
 RECAPTCHA_SITE_KEY=
