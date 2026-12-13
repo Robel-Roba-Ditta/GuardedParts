@@ -6,6 +6,9 @@ import {
 } from '@simplewebauthn/server';
 import argon2 from 'argon2';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import type { Response } from 'express';
 import { authenticator } from 'otplib';
 import QRCode from 'qrcode';
@@ -63,12 +66,27 @@ const passkeyAuthSchema = z.object({
   }).strict(),
 }).strict();
 
-/** Have I Been Pwned range API: only the first five characters of the SHA-1 leave the server. */
-async function breached(pw: string): Promise<boolean> {
+let localBreachedCache: Set<string> | null = null;
+function localBreachedSet(): Set<string> {
+  if (localBreachedCache) return localBreachedCache;
+  const raw = gunzipSync(readFileSync(join(__dirname, 'data', 'breached-top100k.txt.gz'))).toString('utf8');
+  localBreachedCache = new Set(raw.split('\n').filter(Boolean));
+  return localBreachedCache;
+}
+
+export function isLocallyBreached(pw: string): boolean {
+  const set = localBreachedSet();
+  return set.has(pw) || set.has(pw.toLowerCase());
+}
+
+/** Have I Been Pwned range API with bundled local top-100k fallback and HIBP_FAIL_MODE ('fallback' | 'closed'). */
+export async function breached(pw: string): Promise<boolean> {
+  if (isLocallyBreached(pw)) return true;
   if (process.env.HIBP === 'off') return false;
   const h = createHash('sha1').update(pw).digest('hex').toUpperCase(); // required by the HIBP protocol
+  const retries = process.env.NODE_ENV === 'test' ? 1 : 3;
   let reason = '';
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < retries; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, attempt * 1000));
     try {
       const r = await fetch(`https://api.pwnedpasswords.com/range/${h.slice(0, 5)}`, {
@@ -85,11 +103,17 @@ async function breached(pw: string): Promise<boolean> {
       reason = (e as { cause?: { code?: string } }).cause?.code ?? (e as Error).name;
     }
   }
-  new Logger('PasswordCheck').warn(`Breach list unreachable (${reason}); only the local rules were applied.`);
+  const failMode = (process.env.HIBP_FAIL_MODE ?? 'fallback').toLowerCase();
+  new Logger('PasswordCheck').warn(
+    `Breach list unreachable (${reason}); fail_mode=${failMode}${failMode === 'closed' ? ' (rejecting)' : ' (local top-100k enforced)'}.`,
+  );
+  if (failMode === 'closed') {
+    throw fail(503, 'Password breach verification is temporarily unavailable. Please try again later.');
+  }
   return false;
 }
 
-async function assertGoodPassword(pw: string, context: string[]) {
+export async function assertGoodPassword(pw: string, context: string[]) {
   const problems = passwordProblems(pw, context);
   if (problems.length) throw fail(400, problems.join(' '));
   if (await breached(pw)) throw fail(400, 'This password appears in known data breaches. Choose a different one.');

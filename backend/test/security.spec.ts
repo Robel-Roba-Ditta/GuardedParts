@@ -178,3 +178,31 @@ describe('offsite lifecycle retention', () => {
     }
   });
 });
+
+describe('offline breached-password fallback', () => {
+  it('rejects bundled common breached passwords when HIBP is unreachable and honors HIBP_FAIL_MODE=closed', async () => {
+    const prevHibp = process.env.HIBP;
+    const prevMode = process.env.HIBP_FAIL_MODE;
+    delete process.env.HIBP;
+    process.env.HIBP_FAIL_MODE = 'fallback';
+    const { Logger } = require('@nestjs/common');
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    const fetchMock = jest.spyOn(global, 'fetch').mockRejectedValue(Object.assign(new Error('network down'), { cause: { code: 'ENOTFOUND' } }));
+    try {
+      const { assertGoodPassword } = require('../src/auth');
+      await expect(assertGoodPassword('P@ssw0rd1234!', ['test'])).rejects.toMatchObject({ status: 400, response: expect.objectContaining({ message: expect.stringMatching(/breach/i) }) });
+      await expect(assertGoodPassword('Summer2024!@#', ['test'])).rejects.toMatchObject({ status: 400, response: expect.objectContaining({ message: expect.stringMatching(/breach/i) }) });
+      await expect(assertGoodPassword('Qx9!mZp#4kLr7vW2', ['test'])).resolves.toBeUndefined();
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('fail_mode=fallback'));
+
+      process.env.HIBP_FAIL_MODE = 'closed';
+      await expect(assertGoodPassword('Qx9!mZp#4kLr7vW2', ['test'])).rejects.toMatchObject({ status: 503 });
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('fail_mode=closed'));
+    } finally {
+      fetchMock.mockRestore();
+      warnSpy.mockRestore();
+      if (prevHibp === undefined) delete process.env.HIBP; else process.env.HIBP = prevHibp;
+      if (prevMode === undefined) delete process.env.HIBP_FAIL_MODE; else process.env.HIBP_FAIL_MODE = prevMode;
+    }
+  });
+});

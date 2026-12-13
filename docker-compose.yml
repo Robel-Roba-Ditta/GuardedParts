@@ -72,6 +72,7 @@ services:
       PII_KEY: ${PII_KEY}
       RECAPTCHA_SECRET: ${RECAPTCHA_SECRET}
       HIBP: ${HIBP}
+      HIBP_FAIL_MODE: ${HIBP_FAIL_MODE:-fallback}
       SMTP_HOST: mail
       UPLOAD_DIR: /data
       TLS_DIR: /app/certs

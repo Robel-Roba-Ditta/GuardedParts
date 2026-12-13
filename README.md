@@ -51,7 +51,7 @@ design/     early clickable mockup
 |---|---|
 | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET` | Optional reCAPTCHA v3 keys. Without them registration uses the built-in check. Add them and rebuild |
 | `PII_KEY` | Encrypts names and email addresses. `scripts/setup.sh` adds it to an older `.env` |
-| `HIBP` | `off` disables the online breached-password check |
+| `HIBP`, `HIBP_FAIL_MODE` | `HIBP=off` skips online HIBP lookup; `HIBP_FAIL_MODE=fallback` (default) enforces the bundled top-100k breached list + warns when HIBP is unreachable, or `closed` rejects during HIBP outages |
 | `BACKUP_KEEP_DAYS`, `LOG_RETENTION_DAYS` | retention (defaults 14 and 365) |
 
 Keep an offline copy of `.env` and `certs/`. Without `BACKUP_KEY` the backups cannot be read.

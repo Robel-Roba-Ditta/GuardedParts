@@ -27,6 +27,7 @@ fi
 if [ -f "$ENV_FILE" ]; then
   grep -q '^PII_KEY=' "$ENV_FILE" || { echo "PII_KEY=$(b64)" >> "$ENV_FILE"; echo "Added PII_KEY to $ENV_FILE."; }
   grep -q '^SEED_AUDITOR2_PASSWORD=' "$ENV_FILE" || { echo "SEED_AUDITOR2_PASSWORD=Gp!$(openssl rand -hex 8)-Ar8" >> "$ENV_FILE"; echo "Added SEED_AUDITOR2_PASSWORD to $ENV_FILE."; }
+  grep -q '^HIBP_FAIL_MODE=' "$ENV_FILE" || { echo "HIBP_FAIL_MODE=fallback" >> "$ENV_FILE"; echo "Added HIBP_FAIL_MODE to $ENV_FILE."; }
   echo "$ENV_FILE exists; keeping it."; exit 0
 fi
 cat > "$ENV_FILE" <<ENV
@@ -52,5 +53,6 @@ SEED_AUDITOR2_PASSWORD=Gp!$(openssl rand -hex 8)-Ar8
 RECAPTCHA_SITE_KEY=
 RECAPTCHA_SECRET=
 HIBP=on
+HIBP_FAIL_MODE=fallback
 ENV
 echo "Wrote $ENV_FILE and certs/. Demo password is SEED_PASSWORD in $ENV_FILE."

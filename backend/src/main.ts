@@ -34,7 +34,7 @@ class Lifecycle implements OnModuleInit, OnApplicationShutdown {
     await this.db.$connect();
     await this.audit.record({ category: 'system', action: 'startup', detail: { instance: hostname() } });
     // Fingerprint of security-relevant settings (no values are logged).
-    const fingerprint = sha256(JSON.stringify([PERMISSIONS, process.env.APP_ORIGIN, process.env.CAPTCHA, process.env.HIBP, !!process.env.RECAPTCHA_SECRET, process.env.NODE_ENV]));
+    const fingerprint = sha256(JSON.stringify([PERMISSIONS, process.env.APP_ORIGIN, process.env.CAPTCHA, process.env.HIBP, process.env.HIBP_FAIL_MODE ?? 'fallback', !!process.env.RECAPTCHA_SECRET, process.env.NODE_ENV]));
     const marker = `config:${fingerprint}`;
     const previous = await this.db.rateHit.findFirst({ where: { key: { startsWith: 'config:' } }, orderBy: { id: 'desc' } });
     if (previous?.key !== marker) {

@@ -10,8 +10,8 @@
 
 | Status | Count | Share |
 |---|---:|---:|
-| **Implemented** | 65 | 76.5% |
-| **Partial** | 18 | 21.2% |
+| **Implemented** | 66 | 77.6% |
+| **Partial** | 17 | 20.0% |
 | **Not verifiable** | 2 | 2.4% |
 | **Missing** | 0 | 0.0% |
 | **Total** | **85** | **100.0%** |
@@ -26,7 +26,7 @@ However, the audit uncovered **functional/security bugs in `auth.ts`** (all reso
 
 - **1.2-3 (CAPTCHA):** *Confirmed Partial.* Default setup leaves `RECAPTCHA_SITE_KEY` and `RECAPTCHA_SECRET` empty (`scripts/setup.sh:50-51`) and falls back to a 16-bit SHA-256 proof-of-work solved by browser JavaScript (`frontend/src/pages/auth.tsx:13-21`, `backend/src/auth.ts:73-80`), which raises CPU cost slightly without verifying human presence.
 - **1.2-5 (Biometric authentication):** *Confirmed Not verifiable.* WebAuthn passkey registration/verification is implemented (`backend/src/auth.ts:410-457`), but hardware biometrics (Windows Hello / FIDO2) cannot be verified in this environment and require trusting `certs/ca.crt` (`README.md:21`).
-- **1.3-1 (Breached password check):** *Confirmed Partial.* Live HIBP API check rejected `P@ssw0rd1234!` (`400`), but `breached()` fails open when `api.pwnedpasswords.com` is unreachable (`backend/src/auth.ts:59-60`) and can be disabled via `HIBP=off`.
+- **1.3-1 (Breached password check):** *Resolved (Stage 4.1).* Bundled compressed offline top-100k breached-password dataset (`backend/src/data/breached-top100k.txt.gz`, 101,393 entries) enforced before/during fallback, plus configurable `HIBP_FAIL_MODE` (`fallback` default logs warning + enforces local list; `closed` returns `503` when HIBP is unreachable). Verified in Jest (`security.spec.ts`) and on an offline internal Docker network (`audit-tmp/test_stage4_1_hibp_offline.mjs`).
 - **2.4-1 (Centralized logging / SIEM):** *Confirmed Partial.* All API replicas and worker write to the central `AuditLog` PostgreSQL table (`backend/src/core.ts:53-73`), rather than an independent external SIEM.
 - **3-2 (Backup encryption in transit):** *Confirmed Partial.* Backups are AES-256-GCM encrypted in `worker` before transfer and `worker -> db` uses TLS, **but** `OFFSITE_ENDPOINT: http://offsite:9000` transfers encrypted objects over unencrypted HTTP (`docker-compose.yml:103`).
 - **3-3 (3-2-1 offsite & immutable backup):** *Confirmed Partial.* SeaweedFS `COMPLIANCE` Object Lock genuinely blocks deletion (verified live), **but** the `offsite` container runs on the same host (`docker-compose.yml:124-136`), not offsite.
@@ -188,7 +188,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 1. **`1.2-2`:** Re-graded `Not verifiable` (end-to-end PoW registration not run by audit due to CAPTCHA restriction; `verify-email` `400` check verified).
 2. **`1.2-3`:** Re-graded `Partial` (default PoW does not verify human presence; reCAPTCHA verification pending Stage 4.4).
 3. **`1.2-5`:** Re-graded `Partial` (live WebAuthn CDP test pending Stage 5.2; real Windows Hello requires physical device).
-4. **`1.3-1`:** Re-graded `Partial` (HIBP fails open when unreachable; offline fallback pending Stage 4.1).
+4. **`1.3-1`:** Restored `Tested` after Stage 4.1 bundled offline top-100k breached dataset + `HIBP_FAIL_MODE` + `audit-tmp/test_stage4_1_hibp_offline.mjs`.
 5. **`1.5-3`:** Restored `Tested` after Stage 1.1 fix + `audit-tmp/test_stage1_1_mfa_reset.mjs`.
 6. **`2.4-1`:** Re-graded `Partial` (single PostgreSQL `AuditLog` table, not independent SIEM; Loki/Grafana pending Stage 6.4).
 7. **`2.5-2`:** Re-graded `Partial` (local Mailpit only, missing external webhook/SMTP relay and real contacts).
@@ -221,7 +221,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 | 1.2-4 | Allow users to securely update and manage their profiles. | Implemented | `backend/src/auth.ts:478-484`, `frontend/src/pages/security.tsx:343-345`, Phase 2 `PUT /api/account/profile` & `role` rejection | None | — |
 | 1.2-5 | Support biometric authentication where applicable, with a secure fallback method. | Not verifiable | `backend/src/auth.ts:410-457`, `frontend/src/pages/auth.tsx:132-137`, `security.tsx:346-354` | Hardware biometrics (Windows Hello / FIDO2) could not be tested in headless audit environment; requires CA trust import | Test once on Windows Hello with `certs/ca.crt` trusted (`S`) |
 | 1.2-6 | Implement secure account recovery (identity verification before password reset). | Implemented | `backend/src/auth.ts:309-371`, Phase 2 live `password/forgot->reset` (email + TOTP) & `mfa/recover->reset` (password + email) | None | — |
-| 1.3-1 | Password policies: Enforce minimum length (12+ chars), complexity, common/breached list checks, user guidance. | Partial | `backend/src/policy.ts:49-65`, `backend/src/auth.ts:38-67`, `frontend/src/ui.tsx:349-369`, `phase1-registration-page.png`, Phase 2 live HIBP `400` | HIBP fails open if unreachable (`auth.ts:59-60`); can be disabled with `HIBP=off` | Bundle offline common/breached password subset as fallback (`M`) |
+| 1.3-1 | Password policies: Enforce minimum length (12+ chars), complexity, common/breached list checks, user guidance. | Implemented | `backend/src/policy.ts:49-65`, `backend/src/auth.ts:67-115`, `backend/src/data/breached-top100k.txt.gz`, `frontend/src/ui.tsx:349-369`, `audit-tmp/test_stage4_1_hibp_offline.mjs`, Phase 2 HIBP `400` | None (Stage 4.1 added 101k+ bundled offline breached dataset & `HIBP_FAIL_MODE=fallback|closed`) | — |
 | 1.3-2 | Password hashing: Modern salted hashing (Argon2id/bcrypt/scrypt), no plaintext. | Implemented | `backend/src/auth.ts:22-25`, Phase 2 DB query verified 5 unique `$argon2id$` hashes | None | — |
 | 1.3-3 | Account lockout policy: Lock accounts after failed attempts (5), duration, unlock procedure. | Implemented | `backend/src/auth.ts:20-21,127-153,210-238`, `backend/src/admin.ts:35-40`, `audit-tmp/test_stage1_3_login_oracle.mjs`, Phase 2 5-failure lock (15m) + unlock | None (Stage 1.3 eliminated disabled/unverified password oracle in `login()`) | — |
 | 1.3-4 | Secure password transmission: Enforce HTTPS/TLS, no passwords in URLs/logs. | Implemented | `deploy/nginx.conf:21-33`, `backend/src/auth.ts:111`, Phase 2 HTTP->HTTPS 301, TLS 1.3/1.2, TLS 1.1 refused | Uses local CA (`certs/ca.crt`) | Use CA-signed cert in real deployment (`S`) |
@@ -306,7 +306,7 @@ All overstated `Tested` entries identified in Phase 3 have now been re-graded ho
 6. **Medium / Medium Grade Risk — `1.3-5` & `1.3-6` (`backend/src/auth.ts:489`, `deploy/proxy_api.inc:15`):** `PUT /api/account/password` counts invalid new passwords toward `5/15m` rate limit before validation; Docker Desktop NAT shares `172.20.0.1` across all clients. **(Fix: S)**
 7. **Medium Grade Risk — (Resolved Stage 2.3) `3-7`:** Offsite S3 lifecycle expiration rule now configured in `backend/src/backup-store.ts` and verified live.
 8. **Medium / Low-Medium Grade Risk — `1.4-6`:** `/api/auth/refresh` relies on `SameSite=Strict` + `Origin` without `X-CSRF-Token`. **(Fix: S)**
-9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `1.2-5`, `1.3-1`, `2.4-1`, `2.5-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit instead of real SMTP, hardware biometrics untested, HIBP fail-open, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
+9. **Low-Medium / Course-Scoped Architectural Limits — `1.2-2`, `1.2-5`, `2.4-1`, `2.5-2`, `4.4-1`, `5.2-3`, `6.2-3`, `6.3-2`, `8-1`, `8-3`:** Local Mailpit instead of real SMTP, hardware biometrics untested, in-DB log table instead of external SIEM, host FDE assumption for stock tables, single DB/proxy/host, author pentest, and operational cadence over time.
 
 ---
 
