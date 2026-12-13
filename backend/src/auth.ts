@@ -97,6 +97,11 @@ export const publicUser = (u: User) => ({
 
 @Controller('auth')
 export class AuthController {
+  private dummyHashPromise?: Promise<string>;
+  private dummyHash() {
+    return (this.dummyHashPromise ??= hashPassword(randomToken()));
+  }
+
   constructor(
     private db: Db, private audit: Audit, private mail: Mailer,
     private limiter: RateLimiter, private sessions: Sessions,
@@ -215,13 +220,20 @@ export class AuthController {
     const user = await this.db.user.findUnique({ where: { username: d.username.toLowerCase() } });
     const wrong = fail(401, 'Wrong username or password, or the account is temporarily locked.');
     if (!user) {
-      await hashPassword(d.password); // keep response time similar for unknown users
+      await verifyPassword(await this.dummyHash(), d.password); // keep response time similar for unknown users
       await this.audit.record({ category: 'auth', action: 'login', result: 'failed', username: d.username.slice(0, 32), ip });
       throw wrong;
     }
     const valid = await verifyPassword(user.passwordHash, d.password);
     if (!(await this.attempt(user, ip, 'login', false, async () => valid))) throw wrong;
-    if (!user.active || !user.emailVerified) throw fail(403, 'Confirm your email first, or ask an administrator to enable the account.');
+    if (!user.active) {
+      await this.audit.record({ category: 'auth', action: 'login', result: 'denied', username: user.username, ip, detail: { reason: 'disabled' } });
+      throw wrong;
+    }
+    if (!user.emailVerified) {
+      await this.audit.record({ category: 'auth', action: 'login', result: 'denied', username: user.username, ip, detail: { reason: 'unverified' } });
+      throw fail(403, 'Confirm your email first.');
+    }
     await this.sessions.start(res, req, user.id, false);
     await this.audit.record({ category: 'auth', action: 'login.password', username: user.username, ip });
     return { next: user.totpEnabled ? 'code' : 'enroll' };
