@@ -57,11 +57,11 @@
   {
     "name": "Audit log completeness, integrity verify, Auditor-only restriction, alerts & Mailpit alert emails",
     "ok": true,
-    "detail": "verified=258 intact=true; alertTypes=privilege-escalation,unusual-access,failed-logins,mfa-reset,token-reuse; auditorMailCount=5"
+    "detail": "verified=478 intact=true; alertTypes=privilege-escalation,unusual-access,failed-logins,mfa-reset,token-reuse; auditorMailCount=5"
   },
   {
     "name": "Admin-only backup queue (full & restore-test) succeeds and logs",
     "ok": true,
-    "detail": "full=2026-12-13T05-43-39-183Z-full.enc (offsite=true); restore-test=\"Restored 1 backup(s): 5 parts, 4 stock entries, 268 log entries, 1 uploaded file(s)\""
+    "detail": "full=2026-12-13T06-13-05-255Z-full.enc (offsite=true); restore-test=\"Restored 1 backup(s): 5 parts, 4 stock entries, 487 log entries, 1 uploaded file(s)\""
   }
 ]
