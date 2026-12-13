@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { BASE, Client, clearLimits, dc, env, mailsFor, signIn, sleep, sql, stepUpAndDo } from './lib.mjs';
+
+function waitHealthy(names) {
+  for (let i = 0; i < 30; i++) {
+    const ok = names.every((n) => execFileSync('docker', ['inspect', '--format', '{{.State.Health.Status}}', n], { encoding: 'utf8' }).trim() === 'healthy');
+    if (ok) return;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+  }
+}
 
 const secret = 'stage62-webhook-secret-' + crypto.randomBytes(6).toString('hex');
 const primaryEvents = [];
@@ -44,6 +53,7 @@ let restored = false;
 try {
   // Spin api and worker with test webhook & short escalation timers without touching .env
   dc(['up', '-d', '--no-deps', 'api', 'worker'], { env: hookEnv });
+  waitHealthy(['guardedparts-api-1', 'guardedparts-api-2', 'guardedparts-worker-1']);
   for (let i = 0; i < 30; i++) {
     try {
       const r = await fetch(`${BASE}/api/health`);
@@ -149,6 +159,7 @@ try {
   server.close();
   if (!restored) {
     dc(['up', '-d', '--no-deps', 'api', 'worker']);
+    waitHealthy(['guardedparts-api-1', 'guardedparts-api-2', 'guardedparts-worker-1']);
     for (let i = 0; i < 30; i++) {
       try {
         const r = await fetch(`${BASE}/api/health`);
