@@ -18,7 +18,7 @@
 | Role | Placeholder Name | Phone | Demo Account Email |
 |---|---|---|---|
 | Incident lead (Auditor) | Sara Mekonnen *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `sara.auditor@guardedparts.local` |
-| Backup incident lead (Auditor) | Rahel Girma *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `rahel.auditor@guardedparts.local` |
+| Backup incident lead (Auditor) | Rahel Tsegaye *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `rahel.auditor@guardedparts.local` |
 | Deputy incident lead (Store Manager) | Hana Bekele *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `hana.manager@guardedparts.local` |
 | System Administrator | Abel Tesfaye *(demo placeholder)* | `REQUIRES HUMAN ACTION` | `abel.admin@guardedparts.local` |
 
