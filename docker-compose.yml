@@ -9,6 +9,10 @@ services:
   db:
     <<: *hardening
     image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: [/tmp, /run/postgresql, /tls]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/setup.sh}
       POSTGRES_DB: guardedparts
@@ -85,7 +89,10 @@ services:
     <<: *hardening
     image: guardedparts-worker:${TAG:-latest}
     build: { context: ./backend, target: worker }
+    read_only: true
     cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=999,gid=999,mode=1777
     environment:
       DATABASE_URL: !!str "postgresql://gp_worker:${WORKER_DB_PASSWORD}@db:5432/guardedparts?sslmode=require&sslaccept=strict&sslcert=/app/certs/ca.crt&sslidentity=/app/certs/client.p12&sslpassword=${CLIENT_P12_PASSWORD}"
       PGHOST: db
@@ -125,6 +132,11 @@ services:
   offsite:
     <<: *hardening
     image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0755
     entrypoint: ["sh", "-c"]
     command:
       - |
@@ -139,6 +151,10 @@ services:
   mail:
     <<: *hardening
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
     ports: ["127.0.0.1:${MAIL_PORT}:8025"]
     networks: [mailnet, mailui]
 
@@ -148,6 +164,13 @@ services:
     build:
       context: ./frontend
       args: { VITE_RECAPTCHA_SITE_KEY: "${RECAPTCHA_SITE_KEY}" }
+    user: "101:101"
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:uid=101,gid=101,mode=0755
+      - /var/cache/nginx:uid=101,gid=101,mode=0755
+      - /etc/nginx/conf.d:uid=101,gid=101,mode=0755
     environment:
       APP_ORIGIN: ${APP_ORIGIN}
       NGINX_ENVSUBST_FILTER: APP_ORIGIN
