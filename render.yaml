@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: guardedparts
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: guardedparts-db
+          property: connectionString
+      - key: DATA_KEY
+        sync: false
+      - key: LOG_KEY
+        sync: false
+      - key: HMAC_KEY
+        sync: false
+      - key: PII_KEY
+        sync: false
+      - key: TRUSTED_API_PROXIES
+        value: 127.0.0.1,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
+      - key: UPLOAD_DIR
+        value: /tmp/guardedparts-uploads
+      - key: HIBP
+        value: "on"
+      - key: HIBP_FAIL_MODE
+        value: fallback
+      - key: SEED_PASSWORD
+        sync: false
+      - key: SEED_AUDITOR2_PASSWORD
+        sync: false
+
+databases:
+  - name: guardedparts-db
+    plan: free
+    postgresMajorVersion: "17"
+    databaseName: guardedparts
+    user: gp_owner

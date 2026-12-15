@@ -1,0 +1,45 @@
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS web-build
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+ARG VITE_RECAPTCHA_SITE_KEY=""
+ENV VITE_RECAPTCHA_SITE_KEY=$VITE_RECAPTCHA_SITE_KEY
+RUN npm run build
+
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS api-build
+WORKDIR /app/backend
+RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci
+COPY backend/prisma ./prisma
+RUN npx prisma generate
+COPY backend/tsconfig.json ./
+COPY backend/src ./src
+RUN npm run build
+
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+WORKDIR /app/backend
+ENV NODE_ENV=production
+ENV TRUSTED_API_PROXIES=127.0.0.1,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16
+ENV UPLOAD_DIR=/tmp/guardedparts-uploads
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends nginx openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/* \
+  && rm -f /etc/nginx/sites-enabled/default \
+  && sed -i '/^user /d; s|/run/nginx.pid|/tmp/nginx.pid|g; s|/var/log/nginx/error.log|/dev/stderr|g; s|/var/log/nginx/access.log|/dev/stdout|g' /etc/nginx/nginx.conf \
+  && mkdir -p /var/lib/nginx /var/log/nginx /tmp/guardedparts-uploads \
+  && chown -R node:node /var/lib/nginx /var/log/nginx /etc/nginx/conf.d /tmp/guardedparts-uploads
+
+COPY --from=api-build --chown=node:node /app/backend/node_modules ./node_modules
+COPY --from=api-build --chown=node:node /app/backend/package.json ./package.json
+COPY --from=api-build --chown=node:node /app/backend/prisma ./prisma
+COPY --from=api-build --chown=node:node /app/backend/dist ./dist
+COPY --from=web-build --chown=node:node /app/frontend/dist /usr/share/nginx/html
+COPY --chown=node:node deploy/nginx.render.conf /etc/nginx/conf.d/default.conf.template
+
+USER node
+EXPOSE 10000
+
+CMD ["bash", "-c", "set -euo pipefail; export APP_ORIGIN=\"${APP_ORIGIN:-${RENDER_EXTERNAL_URL:-}}\"; mkdir -p \"${UPLOAD_DIR:-/tmp/guardedparts-uploads}\" /tmp/nginx_client /tmp/nginx_proxy; npx prisma migrate deploy; if [ -n \"${SEED_PASSWORD:-}\" ]; then node dist/seed.js; fi; sed \"s/__PORT__/${PORT:-10000}/g\" /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf; PORT=3000 node dist/main.js & API_PID=$!; nginx -g 'daemon off;' & NGINX_PID=$!; wait -n \"$API_PID\" \"$NGINX_PID\""]
