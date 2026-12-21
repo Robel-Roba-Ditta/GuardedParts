@@ -17,7 +17,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@simplewebauthn/browser": "^14.0.0",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
